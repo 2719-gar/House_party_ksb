@@ -42,7 +42,11 @@ window.Guest = (() => {
   // The host's preview. Compact crops the artwork so the questions are in view.
   function card(party, { compact = false } = {}) {
     const art = Cards.render(party.design, party.details);
-    if (compact) art.setAttribute('viewBox', '0 100 500 310');
+    if (compact) {
+      const blocks = party.design.blocks || Cards.defaultBlocks(Cards.themeOf(party.design.theme), party.design.option);
+      const middle = blocks.find(block => block.bind === 'title')?.y ?? 250;
+      art.setAttribute('viewBox', `0 ${Math.max(0, Math.min(390, middle - 130))} 500 310`);
+    }
     const form = questions({ ...party, name: '' }, {}, event => { event.preventDefault(); toast('This is only a preview. Guests send their answers from their own link.'); });
     form.noValidate = true;
     return paint(el('div', { className: 'rsvp-card' }, art, form), party.design);

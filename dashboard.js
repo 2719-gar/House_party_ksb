@@ -61,6 +61,7 @@ window.Dashboard = (() => {
     const sums = estimate(state());
     const rows = [['Food', sums.foodTotal], ['Drinks', sums.drinksTotal], ['Other costs', sums.fixed]];
     const budget = Number(costs.budget);
+    House.board(state().guests.filter(guest => guest.status === 'yes').reduce((n, guest) => n + guest.adults + guest.kids, 0), money(sums.total));
     const unpriced = [...sums.food, ...sums.drinks].filter(line => !line.item.price).map(line => line.item.label);
     resultBox.replaceChildren(
       el('p', { className: 'total-label' }, `Estimate for ${sums.heads} ${sums.heads === 1 ? 'person' : 'people'}`),

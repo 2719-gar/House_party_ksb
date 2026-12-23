@@ -9,7 +9,7 @@ window.Party = (() => {
   const KEY = 'house-party-2';
   const fresh = () => ({
     id: newId(),
-    design: { theme: 'birthday', option: 0, bg: null, fx: 'confetti', blocks: null },
+    design: { theme: 'houseparty', option: 0, bg: null, fx: 'sparkle', blocks: null },
     details: { title: '', host: '', when: '', where: '', note: '', phone: '' },
     food: [],
     drinks: [],
@@ -145,7 +145,7 @@ window.Party = (() => {
   }
   function confetti() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const colors = ['#ffb52e', '#ff5a6b', '#31d3c0', '#fff3e2'];
+    const colors = ['#d9b36c', '#f3d9a4', '#a8323f', '#f8ecdc'];
     const layer = el('div', { className: 'confetti', ariaHidden: 'true' }, Array.from({ length: 70 }, (_, i) => {
       const bit = el('i');
       bit.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % 4]};animation-delay:${Math.random() * .6}s;animation-duration:${2 + Math.random() * 1.6}s`;

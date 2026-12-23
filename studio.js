@@ -176,7 +176,7 @@ window.Studio = (() => {
     const setBackground = (color, key = '') => { remember(key); design.bg = color; save(); drawCard(); };
     const aligned = [['start', 'Left'], ['middle', 'Centre'], ['end', 'Right']].map(([value, label]) =>
       el('button', { type: 'button', ariaPressed: String(block.align === value), onclick: () => change('', b => { b.align = value; }, true) }, label));
-    const effects = [['confetti', 'Confetti'], ['sparkle', 'Sparkle'], ['none', 'None']].map(([value, label]) =>
+    const effects = [['sparkle', 'Gold dust'], ['confetti', 'Confetti'], ['none', 'None']].map(([value, label]) =>
       el('button', { type: 'button', ariaPressed: String(design.fx === value), onclick: () => { remember(); design.fx = value; save(); drawCard(); drawPanel(); } }, label));
 
     panel.replaceChildren(

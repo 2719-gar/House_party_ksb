@@ -16,7 +16,7 @@ Plain HTML, CSS and JavaScript with no build step. Host the folder on any static
 
 | File | What it does |
 | --- | --- |
-| `house.js` | The animated house and the camera that moves between floors |
+| `house.js` | The three room photos, their TV screens and the move between floors |
 | `cards.js` | Themes, card artwork and card rendering |
 | `studio.js` | Middle floor |
 | `dashboard.js` | Ground floor |

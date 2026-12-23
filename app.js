@@ -11,6 +11,7 @@
   }
 
   store.load();
+  if (!Cards.isCurrent(store.state.design)) Object.assign(store.state.design, { theme: Cards.themeOf(store.state.design.theme).id, option: 0, bg: null, fx: 'sparkle', blocks: null });
   store.save();
   $('host').hidden = false;
   House.build($('stage'));
