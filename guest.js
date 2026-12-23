@@ -1,0 +1,98 @@
+// What a guest sees: the envelope opens, then the card, the questions and the map.
+window.Guest = (() => {
+  const { el, newId, text, count, linkTo, readInvite, whatsapp, map, copy, confetti, toast } = Party;
+
+  function start(root) {
+    root.hidden = false;
+    const invite = readInvite(location.hash);
+    if (!invite) {
+      root.append(el('div', { className: 'broken' }, el('h1', {}, 'This invite link is incomplete'), el('p', {}, 'Ask your host to send it again, then open the full link.')));
+      return;
+    }
+    const { details, design } = invite;
+    const title = details.title || Cards.themeOf(design.theme).title, host = details.host || 'your host';
+    document.title = `You’re invited: ${title}`;
+
+    // Group links carry no guest id, so remember one here. Answering again then
+    // updates the first reply instead of adding the same person twice.
+    const memory = `house-party-rsvp-${invite.party}`;
+    let previous = {};
+    try { previous = JSON.parse(localStorage.getItem(memory)) || {}; } catch {}
+    if (invite.id && previous.id !== invite.id) previous = {};
+    const id = invite.id || previous.id || newId();
+
+    const envelope = el('div', { className: 'envelope' }, el('div', { className: 'envelope-back' }), el('div', { className: 'envelope-card' }, Cards.render(design, details)), el('div', { className: 'envelope-front' }), el('div', { className: 'envelope-flap' }));
+    root.append(el('header', { className: 'arrival' },
+      el('h1', {}, invite.name ? `${invite.name}, you’re invited` : 'You’re invited'), envelope));
+
+    // Text is measured to fit the card, so draw it again once its font arrives.
+    document.fonts.addEventListener('loadingdone', () => envelope.querySelector('.card').replaceWith(Cards.render(design, details)));
+
+    const picks = (legend, name, options, chosen, type = 'checkbox') => options.length > 0 && el('fieldset', { className: 'picks' }, el('legend', {}, legend),
+      el('div', {}, options.map(([value, label]) => el('label', {}, el('input', { type, name, value, checked: chosen.includes(value) }), el('span', {}, label)))));
+    const number = (label, name, value, min) => el('label', {}, label, el('input', { type: 'number', name, value, min, max: 20, step: 1, inputMode: 'numeric', required: true }));
+
+    const coming = el('fieldset', { className: 'answer' }, el('legend', {}, 'Are you coming?'), el('div', {}, [['yes', 'Yes'], ['no', 'No'], ['maybe', 'Maybe']].map(([value, label]) =>
+      el('label', { className: `answer-${value}` }, el('input', { type: 'radio', name: 'status', value, required: true, checked: previous.status === value }), el('span', {}, label)))));
+    const rest = el('fieldset', { className: 'rest' },
+      el('div', { className: 'pair' }, number('Adults, including you', 'adults', previous.adults || 1, 1), number('Children', 'kids', previous.kids || 0, 0)),
+      picks('What will you eat?', 'food', invite.food.map(o => [o.id, o.label]), previous.food || []),
+      picks('What will you drink?', 'drinks', invite.drinks.map(o => [o.id, o.label]), previous.drinks || []),
+      invite.questions.map(question => question.choices.length
+        ? picks(question.label, `q-${question.id}`, question.choices.map(choice => [choice, choice]), [previous.answers?.[question.id]], 'radio')
+        : el('label', {}, question.label, el('input', { name: `q-${question.id}`, maxLength: 200, value: previous.answers?.[question.id] || '' }))));
+    const form = el('form', { className: 'rsvp', onsubmit: submit }, coming,
+      el('label', {}, 'Your name', el('input', { name: 'name', value: previous.name || invite.name, maxLength: 60, required: true, autocomplete: 'name' })),
+      rest, el('label', {}, `Message for ${host} (optional)`, el('input', { name: 'message', maxLength: 200, value: previous.message || '' })),
+      el('div', {}, el('button', { className: 'primary big' }, 'Send my RSVP'), el('p', { className: 'hint' }, 'WhatsApp opens with your answers written. Press send there to finish.')));
+    const sync = () => { const away = new FormData(form).get('status') === 'no'; rest.hidden = away; rest.disabled = away; };
+    form.addEventListener('change', sync);
+    sync();
+    root.append(el('div', { className: `guest-body${details.where ? '' : ' no-map'}` }, form, details.where && directions(details.where)));
+
+    function submit(event) {
+      event.preventDefault();
+      const data = new FormData(form), status = data.get('status');
+      if (!text(data.get('name'), 60)) return toast('Add your name so your host knows who replied.');
+      const answers = {};
+      for (const question of invite.questions) { const value = text(data.get(`q-${question.id}`), 200); if (value) answers[question.id] = value; }
+      const reply = { id, name: text(data.get('name'), 60), status, adults: Math.max(1, count(data.get('adults'))), kids: count(data.get('kids')), food: data.getAll('food'), drinks: data.getAll('drinks'), answers, message: text(data.get('message'), 200) };
+      try { localStorage.setItem(memory, JSON.stringify(reply)); } catch {}
+
+      const names = (ids, options) => options.filter(o => ids.includes(o.id)).map(o => o.label).join(', ');
+      const people = reply.adults + reply.kids, food = names(reply.food, invite.food), drinks = names(reply.drinks, invite.drinks);
+      const link = linkTo('reply', { p: invite.party, i: id, n: reply.name, s: status, a: reply.adults, c: reply.kids, f: reply.food, k: reply.drinks, q: answers, m: reply.message });
+      const message = [`RSVP from ${reply.name}: ${{ yes: 'I’m coming', maybe: 'I might come', no: 'I can’t make it' }[status]} to ${title}.`,
+        status !== 'no' && people > 1 && `${people} of us in total.`, food && `Food: ${food}`, drinks && `Drinks: ${drinks}`, reply.message].filter(Boolean).join('\n') + `\n\nTap to add my answers to your dashboard: ${link}`;
+      const url = whatsapp(message, details.phone);
+      window.open(url, '_blank', 'noopener');
+      if (status === 'yes') confetti();
+      const done = el('section', { className: 'rsvp done' }, el('h2', { tabIndex: -1 }, 'One last step: press send in WhatsApp'),
+        el('p', {}, `${details.host || 'Your host'} only gets your RSVP once you send that message.`),
+        el('div', { className: 'buttons' }, el('a', { className: 'button primary', href: url, target: '_blank', rel: 'noopener' }, 'Open WhatsApp again'),
+          el('button', { type: 'button', onclick: () => copy(message, 'RSVP copied. Send it to your host.') }, 'Copy my RSVP'),
+          el('button', { type: 'button', className: 'quiet', onclick: () => done.replaceWith(form) }, 'Change my answers')));
+      form.replaceWith(done);
+      done.querySelector('h2').focus();
+    }
+    addEventListener('hashchange', () => location.reload());
+  }
+
+  function directions(address) {
+    const holder = el('div', { className: 'map-box' }, map.frame(map.place(address), 'Map of the party'));
+    const from = el('input', { placeholder: 'Cyber City, Gurugram', required: true, maxLength: 200, autocomplete: 'off' });
+    const open = el('a', { className: 'button', href: map.directions(address), target: '_blank', rel: 'noopener' }, 'Open in Google Maps');
+    const route = start => { holder.replaceChildren(map.frame(map.route(start, address), 'Route to the party')); open.href = map.directions(address, start); };
+    const locate = el('button', { type: 'button', onclick: () => {
+      if (!navigator.geolocation) return toast('This browser can’t share your location. Type a starting point instead.');
+      locate.disabled = true;
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => { locate.disabled = false; route(`${coords.latitude},${coords.longitude}`); },
+        () => { locate.disabled = false; toast('Your location isn’t available. Type a starting point instead.'); }, { timeout: 10000 });
+    } }, 'Use my location');
+    return el('section', { className: 'getting-there' }, el('h2', {}, 'Getting there'), el('p', {}, address), holder,
+      el('form', { className: 'inline', onsubmit: event => { event.preventDefault(); if (from.value.trim()) route(from.value.trim()); } }, el('label', {}, 'Where are you starting from?', from), el('button', { className: 'primary' }, 'Show route')),
+      el('div', { className: 'buttons' }, locate, open));
+  }
+  return { start };
+})();
