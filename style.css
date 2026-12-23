@@ -217,6 +217,13 @@ button:disabled { opacity: .5; cursor: default; }
 .over { padding: 8px 12px; border-radius: 8px; background: #8f1224; color: #fff; font-weight: 600; }
 .under { font-weight: 600; }
 .result button { border-color: #21140a; color: #21140a; }
+.live { display: flex; align-items: baseline; gap: 10px; color: var(--soft); font-size: .875rem; }
+.live::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--soft); }
+.live[data-status=on]::before { background: var(--yes); }
+.live[data-status=offline]::before { background: #e58a87; }
+.by-hand { margin-top: 18px; }
+.by-hand summary { color: var(--soft); cursor: pointer; }
+.by-hand[open] summary { margin-bottom: 12px; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
 /* Guest */

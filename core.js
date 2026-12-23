@@ -3,12 +3,15 @@ window.Party = (() => {
   const text = (value, max) => String(value ?? '').trim().slice(0, max);
   const count = (value, max = 20) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(36).padStart(2, '0')).join('');
+  const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   const STATUS = { waiting: 'No reply yet', yes: 'Coming', maybe: 'Maybe', no: 'Not coming' };
 
   /* Saved party */
   const KEY = 'house-party-2';
   const fresh = () => ({
     id: newId(),
+    key: newKey(), // proves to the database that this browser is the host; never put in a link
+    seen: 0,
     design: { theme: 'houseparty', option: 0, bg: null, fx: 'sparkle', blocks: null },
     details: { title: '', host: '', when: '', where: '', note: '', phone: '' },
     food: [],
@@ -18,7 +21,7 @@ window.Party = (() => {
     costs: { hosts: 1, extra: 10, budget: '', basis: 'all', fixed: [{ id: newId(), label: 'Ice, cups and plates', price: 400 }] }
   });
   const store = { state: null };
-  store.load = () => { try { store.state = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { store.state = fresh(); } };
+  store.load = () => { try { store.state = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { store.state = fresh(); } store.state.key ??= newKey(); };
   store.save = () => { try { localStorage.setItem(KEY, JSON.stringify(store.state)); } catch { toast('This browser is blocking storage, so your party won’t be saved.'); } };
   store.reset = () => { store.state = fresh(); store.save(); };
   store.KEY = KEY;
@@ -61,8 +64,8 @@ window.Party = (() => {
     };
   }
   // Accepts a link or a whole message with a link in it.
-  function readReply(message) {
-    const data = decode((/#reply=([\w-]+)/.exec(message) || [])[1] || '');
+  const readReply = message => cleanReply(decode((/#reply=([\w-]+)/.exec(message) || [])[1] || ''));
+  function cleanReply(data) {
     if (!data || !data.p || !data.i || !['yes', 'maybe', 'no'].includes(data.s)) return null;
     const answers = {};
     for (const [id, value] of Object.entries(data.q && typeof data.q === 'object' ? data.q : {}).slice(0, 10)) answers[text(id, 12)] = text(value, 200);
@@ -155,5 +158,5 @@ window.Party = (() => {
     setTimeout(() => layer.remove(), 4500);
   }
 
-  return { text, count, newId, STATUS, store, linkTo, inviteLink, readInvite, readReply, estimate, money, when, whatsapp, map, el, toast, copy, confetti };
+  return { text, count, newId, STATUS, store, linkTo, inviteLink, readInvite, readReply, cleanReply, estimate, money, when, whatsapp, map, el, toast, copy, confetti };
 })();

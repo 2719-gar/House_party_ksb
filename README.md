@@ -22,12 +22,16 @@ Plain HTML, CSS and JavaScript with no build step. Host the folder on any static
 | `dashboard.js` | Ground floor |
 | `guest.js` | The page guests see |
 | `core.js` | Saved data, links, estimate and maps |
+| `live.js` | Sends and collects replies through Supabase |
+| `supabase.sql` | The database: run it once in the Supabase SQL editor |
 | `app.js` | Moves between floors, and the TV music |
 
 ## Good to know
 
-- There is no server or database yet. The party is saved in the host's browser, so use the same browser throughout.
-- RSVPs do not arrive by themselves. The guest sends their answer on WhatsApp, and the host taps the link in it or pastes the message into the dashboard.
-- Party details and answers are stored inside the links. Anyone who has a link can read what is in it.
+- Replies are saved in Supabase and appear on the open dashboard within a few seconds. If Supabase cannot be reached, guests are offered WhatsApp instead.
+- The party itself, and the key that unlocks its replies, are saved only in the host's browser. Use the same browser throughout.
+- Guests can add or change their own answer but cannot read anyone's. The URL and key in `live.js` are public by design; `supabase.sql` holds the rules.
+- Party details are stored inside the invite link. Anyone who has the link can read them, and can send a reply.
+- Free Supabase projects pause after about a week without use. Restart them from the Supabase dashboard.
 - Addresses are sent to Google to show the map and route.
 - Starting prices are rough guesses in rupees. Edit them on the dashboard.

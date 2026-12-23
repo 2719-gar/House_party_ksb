@@ -239,7 +239,7 @@ window.Studio = (() => {
           field('Address', where, 'wide'),
           field('Note for guests', input('note', { rows: 2, maxLength: 300, placeholder: 'Dress code, parking, what to bring' }), 'wide'),
           field('Your WhatsApp number', input('phone', { type: 'tel', maxLength: 20, placeholder: '98765 43210' }), 'wide'),
-          el('p', { className: 'hint wide' }, 'Replies open in this WhatsApp chat. The number is included in your invite links.')),
+          el('p', { className: 'hint wide' }, 'Optional. If a reply can’t reach your dashboard, the guest can send it to this WhatsApp chat. The number is included in your invite links.')),
         mapBox), footer()];
   }
 
@@ -335,7 +335,7 @@ window.Studio = (() => {
     draw();
     const name = el('input', { maxLength: 60, placeholder: 'Guest name', required: true, ariaLabel: 'Guest name' });
     const local = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
-    return [title('Send it out', 'Guests don’t need an account. They open the link, answer, and send it back on WhatsApp.'),
+    return [title('Send it out', 'Guests don’t need an account. They open the link and answer, and their reply appears on your dashboard.'),
       local && el('p', { className: 'notice' }, 'This copy is running on your own computer, so these links won’t open for guests. Put the site online first.'),
       el('div', { className: 'two-up send' },
         Guest.card(state()),

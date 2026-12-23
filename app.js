@@ -44,6 +44,7 @@
   }
   addEventListener('hashchange', () => route(true));
   route(false);
+  Live.start();
 
   // The TV pulls you in, then lets you out one floor down.
   const still = matchMedia('(prefers-reduced-motion: reduce)');

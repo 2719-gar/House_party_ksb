@@ -1,6 +1,6 @@
 // Ground floor: what guests answered, and what the party will cost.
 window.Dashboard = (() => {
-  const { el, newId, store, STATUS, readReply, estimate, money, toast, copy } = Party;
+  const { el, newId, store, STATUS, readReply, cleanReply, estimate, money, toast, copy } = Party;
   let root, resultBox, openGuest = null;
   const state = () => store.state;
 
@@ -8,13 +8,40 @@ window.Dashboard = (() => {
     const reply = readReply(message);
     if (!reply) { toast('That doesn’t contain an RSVP link. Paste the whole message.'); return false; }
     if (reply.party !== state().id) { toast('That reply is for a different party, or you made this party in another browser.'); return false; }
-    const existing = state().guests.find(guest => guest.id === reply.guest.id);
-    if (existing) Object.assign(existing, reply.guest); else state().guests.push(reply.guest);
+    put(reply.guest);
     store.save();
     toast(`${reply.guest.name}: ${STATUS[reply.guest.status].toLowerCase()}. Added to your dashboard.`);
     return true;
   }
 
+  function put(answer) {
+    const existing = state().guests.find(guest => guest.id === answer.id);
+    if (existing) Object.assign(existing, answer); else state().guests.push(answer);
+  }
+
+  // Replies that arrived by themselves. The rows come from guests, so they get
+  // the same checks as a pasted message.
+  function receive(rows) {
+    if (!rows.length) return;
+    const names = [];
+    for (const row of rows) {
+      const reply = cleanReply({ ...row.data, p: state().id, i: row.guest });
+      if (reply) { put(reply.guest); names.push([reply.guest.name, STATUS[reply.guest.status].toLowerCase()]); }
+      state().seen = Math.max(state().seen || 0, row.seq);
+    }
+    store.save();
+    if (names.length) toast(names.length === 1 ? `${names[0][0]} just replied: ${names[0][1]}.` : `${names.length} new replies.`);
+    // Don't redraw a field while the host is typing in it.
+    if (!root.contains(document.activeElement) || !document.activeElement.matches('input, select')) refresh();
+    else document.activeElement.addEventListener('blur', () => setTimeout(refresh), { once: true });
+  }
+  const statusText = () => ({ on: 'Live. New replies appear here by themselves.', connecting: 'Connecting to live replies…', offline: 'Live replies aren’t connecting right now. It keeps trying, and WhatsApp replies still work.' })[Live.status] || 'Tap the link in a guest’s WhatsApp message in this same browser, or paste the message below.';
+  function showStatus() {
+    const line = root?.querySelector('.live');
+    if (!line || (line.dataset.status === Live.status)) return;
+    line.dataset.status = Live.status;
+    line.textContent = statusText();
+  }
   const labels = (ids, options) => options.filter(option => ids?.includes(option.id)).map(option => option.label).join(', ');
 
   function guestRow(guest) {
@@ -29,8 +56,9 @@ window.Dashboard = (() => {
       el('dl', {}, facts.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value)))),
       el('button', { type: 'button', className: 'quiet', onclick: () => {
         if (!confirm(`Remove ${guest.name} and their answers?`)) return;
-        state().guests = state().guests.filter(g => g !== guest);
+        state().guests = state().guests.filter(g => g.id !== guest.id);
         store.save(); refresh();
+        Live.remove(state().id, state().key, guest.id).then(done => { if (!done) toast(`Removed here, but ${guest.name}’s reply couldn’t be deleted from the database.`); });
       } }, 'Remove guest'));
     return el('li', { className: `is-${guest.status}` }, details, status);
   }
@@ -122,9 +150,11 @@ window.Dashboard = (() => {
       el('header', { className: 'step-head' }, el('h2', { tabIndex: -1 }, 'Who’s coming, and what it costs')),
       el('section', { className: 'replies' },
         el('dl', { className: 'tallies' }, ['yes', 'maybe', 'no', 'waiting'].map(status => el('div', { className: `is-${status}` }, el('dd', {}, String(tally(status))), el('dt', {}, STATUS[status])))), strip,
-        el('form', { className: 'inline', onsubmit: event => { event.preventDefault(); if (record(reply.value)) refresh(); } }, reply, el('button', { className: 'primary' }, 'Add reply')),
-        el('p', { className: 'hint' }, 'Or tap the link in a guest’s WhatsApp message, in this same browser.'),
-        guests.length ? el('ul', { className: 'guest-list' }, guests.map(guestRow)) : el('p', { className: 'empty' }, 'No guests yet. ', el('a', { href: '#studio', onclick: () => Studio.show(4, false) }, 'Send your first invite'), '.')),
+        el('p', { className: 'live', role: 'status' }),
+        guests.length ? el('ul', { className: 'guest-list' }, guests.map(guestRow)) : el('p', { className: 'empty' }, 'No guests yet. ', el('a', { href: '#studio', onclick: () => Studio.show(4, false) }, 'Send your first invite'), '.'),
+        el('details', { className: 'by-hand', open: Live.status === 'off' }, el('summary', {}, 'Got a reply on WhatsApp instead?'),
+          el('form', { className: 'inline', onsubmit: event => { event.preventDefault(); if (record(reply.value)) refresh(); } }, reply, el('button', { className: 'primary' }, 'Add reply')),
+          el('p', { className: 'hint' }, 'Or tap the link in the message, in this same browser.'))),
       el('section', {}, el('h2', {}, 'What they picked'), answers()),
       el('section', { className: 'estimate' }, el('h2', {}, 'The estimate'),
         el('p', { className: 'hint' }, 'Starting prices are rough guesses, so change them to match yours. You, and guests who haven’t picked yet, are assumed to choose like everyone else.'),
@@ -133,11 +163,14 @@ window.Dashboard = (() => {
             el('label', {}, 'Count', basis), el('label', {}, 'People hosting', number(costs, 'hosts', 'People hosting', 20)),
             el('label', {}, 'Extra food and drink (%)', number(costs, 'extra', 'Extra percentage', 100)), el('label', {}, 'Budget (₹)', number(costs, 'budget', 'Budget', 1e8))), costTable()),
           resultBox)),
-      el('footer', { className: 'foot' }, el('p', { className: 'hint' }, 'This party is saved only in this browser.'), el('button', { type: 'button', className: 'quiet', onclick: () => {
-        if (!confirm('Start a new party? This deletes the current card, guests and answers from this browser.')) return;
+      el('footer', { className: 'foot' }, el('p', { className: 'hint' }, 'Your party is saved in this browser, so open the dashboard here.'), el('button', { type: 'button', className: 'quiet', onclick: () => {
+        if (!confirm('Start a new party? This deletes the current card, guests and answers, and invites you’ve already sent stop collecting live replies.')) return;
+        const { id, key } = state();
+        Live.remove(id, key).then(done => { if (!done) toast('The old party is gone from this browser, but its replies couldn’t be deleted from the database.'); });
         store.reset(); refresh(); Studio.show(0, false); location.hash = '#studio';
       } }, 'Start a new party')));
     result();
+    showStatus();
   }
-  return { start(node) { root = node; refresh(); }, refresh, record };
+  return { start(node) { root = node; refresh(); }, refresh, record, receive, showStatus };
 })();

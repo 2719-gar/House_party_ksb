@@ -32,7 +32,7 @@ window.Guest = (() => {
     const form = el('form', { className: 'rsvp', onsubmit }, coming, rest,
       el('label', {}, 'Your name', el('input', { name: 'name', value: previous.name || invite.name || '', maxLength: 60, required: true, autocomplete: 'name' })),
       el('label', {}, `Message for ${host} (optional)`, el('input', { name: 'message', maxLength: 200, value: previous.message || '' })),
-      el('div', {}, el('button', { className: 'primary big' }, 'Send my RSVP'), el('p', { className: 'hint' }, 'WhatsApp opens with your answers written. Press send there to finish.')));
+      el('div', {}, el('button', { className: 'primary big' }, 'Send my RSVP'), el('p', { className: 'hint' }, `Your answers go to ${host}’s dashboard.`)));
     const sync = () => { const away = new FormData(form).get('status') === 'no'; rest.hidden = away; rest.disabled = away; };
     form.addEventListener('change', sync);
     sync();
@@ -82,8 +82,10 @@ window.Guest = (() => {
     form.addEventListener('animationend', event => { if (event.target === form) form.classList.remove('is-arriving'); });
     root.append(el('div', { className: `guest-body${details.where ? '' : ' no-map'}` },
       paint(el('div', { className: 'invite-column' }, envelope, form), design), details.where && directions(details.where)));
-    function submit(event) {
+    let sending = false;
+    async function submit(event) {
       event.preventDefault();
+      if (sending) return;
       const data = new FormData(form), status = data.get('status');
       if (!text(data.get('name'), 60)) return toast('Add your name so your host knows who replied.');
       const answers = {};
@@ -93,19 +95,31 @@ window.Guest = (() => {
 
       const names = (ids, options) => options.filter(o => ids.includes(o.id)).map(o => o.label).join(', ');
       const people = reply.adults + reply.kids, food = names(reply.food, invite.food), drinks = names(reply.drinks, invite.drinks);
-      const link = linkTo('reply', { p: invite.party, i: id, n: reply.name, s: status, a: reply.adults, c: reply.kids, f: reply.food, k: reply.drinks, q: answers, m: reply.message });
+      const packed = { n: reply.name, s: status, a: reply.adults, c: reply.kids, f: reply.food, k: reply.drinks, q: answers, m: reply.message };
+      const button = form.querySelector('button.primary');
+      sending = button.disabled = true;
+      button.textContent = 'Sending…';
+      const arrived = await Live.send(invite.party, id, packed);
+      sending = button.disabled = false;
+      button.textContent = 'Send my RSVP';
+      const change = el('button', { type: 'button', className: 'quiet', onclick: () => done.replaceWith(form) }, 'Change my answers');
+      const finish = (...parts) => { done.append(...parts); form.replaceWith(done); done.querySelector('h2').focus(); };
+      const done = el('section', { className: 'rsvp done' });
+      if (arrived) {
+        if (status === 'yes') confetti();
+        return finish(el('h2', { tabIndex: -1 }, { yes: 'You’re on the list', maybe: 'Noted as a maybe', no: 'Thanks for letting them know' }[status]),
+          el('p', {}, `Your answers are on ${details.host || 'your host'}’s dashboard. You don’t need to do anything else.`), el('div', { className: 'buttons' }, change));
+      }
+
+      // The database couldn't be reached, so hand the reply to WhatsApp.
+      const link = linkTo('reply', { p: invite.party, i: id, ...packed });
       const message = [`RSVP from ${reply.name}: ${{ yes: 'I’m coming', maybe: 'I might come', no: 'I can’t make it' }[status]} to ${title}.`,
         status !== 'no' && people > 1 && `${people} of us in total.`, food && `Food: ${food}`, drinks && `Drinks: ${drinks}`, reply.message].filter(Boolean).join('\n') + `\n\nTap to add my answers to your dashboard: ${link}`;
       const url = whatsapp(message, details.phone);
-      window.open(url, '_blank', 'noopener');
-      if (status === 'yes') confetti();
-      const done = el('section', { className: 'rsvp done' }, el('h2', { tabIndex: -1 }, 'One last step: press send in WhatsApp'),
-        el('p', {}, `${details.host || 'Your host'} only gets your RSVP once you send that message.`),
-        el('div', { className: 'buttons' }, el('a', { className: 'button primary', href: url, target: '_blank', rel: 'noopener' }, 'Open WhatsApp again'),
-          el('button', { type: 'button', onclick: () => copy(message, 'RSVP copied. Send it to your host.') }, 'Copy my RSVP'),
-          el('button', { type: 'button', className: 'quiet', onclick: () => done.replaceWith(form) }, 'Change my answers')));
-      form.replaceWith(done);
-      done.querySelector('h2').focus();
+      finish(el('h2', { tabIndex: -1 }, 'One more step: send it on WhatsApp'),
+        el('p', {}, `Your answers couldn’t reach the dashboard directly. Send them to ${details.host || 'your host'} on WhatsApp instead.`),
+        el('div', { className: 'buttons' }, el('a', { className: 'button primary', href: url, target: '_blank', rel: 'noopener' }, 'Send on WhatsApp'),
+          el('button', { type: 'button', onclick: () => copy(message, 'RSVP copied. Send it to your host.') }, 'Copy my RSVP'), change));
     }
     addEventListener('hashchange', () => location.reload());
   }
