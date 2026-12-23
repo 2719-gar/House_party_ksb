@@ -7,13 +7,12 @@ window.Party = (() => {
 
   /* Saved party */
   const KEY = 'house-party-2';
-  const option = ([label, each, price, adult = false]) => ({ id: newId().slice(0, 4), label, each, price, adult });
   const fresh = () => ({
     id: newId(),
     design: { theme: 'birthday', option: 0, bg: null, fx: 'confetti', blocks: null },
     details: { title: '', host: '', when: '', where: '', note: '', phone: '' },
-    food: [['Paneer tikka', 1, 120], ['Chicken tikka', 1, 150], ['Pizza', 2, 70], ['Biryani', 1, 180], ['Dessert', 1, 60]].map(option),
-    drinks: [['Soft drinks', 2, 25], ['Mocktails', 1, 80], ['Beer', 2, 150, true], ['Whisky', 2, 120, true]].map(option),
+    food: [],
+    drinks: [],
     questions: [],
     guests: [],
     costs: { hosts: 1, extra: 10, budget: '', basis: 'all', fixed: [{ id: newId(), label: 'Ice, cups and plates', price: 400 }] }

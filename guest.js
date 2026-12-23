@@ -2,6 +2,52 @@
 window.Guest = (() => {
   const { el, newId, text, count, linkTo, readInvite, whatsapp, map, copy, confetti, toast } = Party;
 
+  /* The RSVP card: artwork on top, the questions underneath in the same colours.
+     The host sees this same card while choosing what to ask. */
+  const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+  const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y); return (high + .05) / (low + .05); };
+  function paint(node, design) {
+    const palette = Cards.themeOf(design.theme).pals[design.option], paper = design.bg || palette.bg;
+    const ink = contrast(palette.ink, paper) >= 4.5 ? palette.ink : contrast('#ffffff', paper) > contrast('#1c1020', paper) ? '#ffffff' : '#1c1020';
+    node.style.setProperty('--paper', paper);
+    node.style.setProperty('--ink', ink);
+    return node;
+  }
+
+  function questions(invite, previous, onsubmit) {
+    const host = invite.details.host || 'your host';
+    const picks = (legend, name, options, chosen, type = 'checkbox') => options.length > 0 && el('fieldset', { className: 'picks' }, el('legend', {}, legend),
+      type === 'checkbox' && el('p', { className: 'hint' }, 'Pick as many as you like.'),
+      el('div', {}, options.map(([value, label]) => el('label', {}, el('input', { type, name, value, checked: chosen.includes(value) }), el('span', {}, label)))));
+    const number = (label, name, value, min) => el('label', {}, label, el('input', { type: 'number', name, value, min, max: 20, step: 1, inputMode: 'numeric', required: true }));
+    const coming = el('fieldset', { className: 'answer' }, el('legend', {}, 'Are you coming?'), el('div', {}, [['yes', 'Yes'], ['no', 'No'], ['maybe', 'Maybe']].map(([value, label]) =>
+      el('label', {}, el('input', { type: 'radio', name: 'status', value, required: true, checked: previous.status === value }), el('span', {}, label)))));
+    const rest = el('fieldset', { className: 'rest' },
+      picks('What would you like to eat?', 'food', invite.food.map(o => [o.id, o.label]), previous.food || []),
+      picks('What would you like to drink?', 'drinks', invite.drinks.map(o => [o.id, o.label]), previous.drinks || []),
+      invite.questions.map(question => question.choices.length
+        ? picks(question.label, `q-${question.id}`, question.choices.map(choice => [choice, choice]), [previous.answers?.[question.id]], 'radio')
+        : el('label', {}, question.label, el('input', { name: `q-${question.id}`, maxLength: 200, value: previous.answers?.[question.id] || '' }))),
+      el('div', { className: 'pair' }, number('Adults, including you', 'adults', previous.adults || 1, 1), number('Children', 'kids', previous.kids || 0, 0)));
+    const form = el('form', { className: 'rsvp', onsubmit }, coming, rest,
+      el('label', {}, 'Your name', el('input', { name: 'name', value: previous.name || invite.name || '', maxLength: 60, required: true, autocomplete: 'name' })),
+      el('label', {}, `Message for ${host} (optional)`, el('input', { name: 'message', maxLength: 200, value: previous.message || '' })),
+      el('div', {}, el('button', { className: 'primary big' }, 'Send my RSVP'), el('p', { className: 'hint' }, 'WhatsApp opens with your answers written. Press send there to finish.')));
+    const sync = () => { const away = new FormData(form).get('status') === 'no'; rest.hidden = away; rest.disabled = away; };
+    form.addEventListener('change', sync);
+    sync();
+    return form;
+  }
+
+  // The host's preview. Compact crops the artwork so the questions are in view.
+  function card(party, { compact = false } = {}) {
+    const art = Cards.render(party.design, party.details);
+    if (compact) art.setAttribute('viewBox', '0 100 500 310');
+    const form = questions({ ...party, name: '' }, {}, event => { event.preventDefault(); toast('This is only a preview. Guests send their answers from their own link.'); });
+    form.noValidate = true;
+    return paint(el('div', { className: 'rsvp-card' }, art, form), party.design);
+  }
+
   function start(root) {
     root.hidden = false;
     const invite = readInvite(location.hash);
@@ -10,7 +56,7 @@ window.Guest = (() => {
       return;
     }
     const { details, design } = invite;
-    const title = details.title || Cards.themeOf(design.theme).title, host = details.host || 'your host';
+    const title = details.title || Cards.themeOf(design.theme).title;
     document.title = `You’re invited: ${title}`;
 
     // Group links carry no guest id, so remember one here. Answering again then
@@ -22,34 +68,16 @@ window.Guest = (() => {
     const id = invite.id || previous.id || newId();
 
     const envelope = el('div', { className: 'envelope' }, el('div', { className: 'envelope-back' }), el('div', { className: 'envelope-card' }, Cards.render(design, details)), el('div', { className: 'envelope-front' }), el('div', { className: 'envelope-flap' }));
-    root.append(el('header', { className: 'arrival' },
-      el('h1', {}, invite.name ? `${invite.name}, you’re invited` : 'You’re invited'), envelope));
+    root.append(el('header', { className: 'arrival' }, el('h1', {}, invite.name ? `${invite.name}, you’re invited` : 'You’re invited')));
 
     // Text is measured to fit the card, so draw it again once its font arrives.
     document.fonts.addEventListener('loadingdone', () => envelope.querySelector('.card').replaceWith(Cards.render(design, details)));
 
-    const picks = (legend, name, options, chosen, type = 'checkbox') => options.length > 0 && el('fieldset', { className: 'picks' }, el('legend', {}, legend),
-      el('div', {}, options.map(([value, label]) => el('label', {}, el('input', { type, name, value, checked: chosen.includes(value) }), el('span', {}, label)))));
-    const number = (label, name, value, min) => el('label', {}, label, el('input', { type: 'number', name, value, min, max: 20, step: 1, inputMode: 'numeric', required: true }));
-
-    const coming = el('fieldset', { className: 'answer' }, el('legend', {}, 'Are you coming?'), el('div', {}, [['yes', 'Yes'], ['no', 'No'], ['maybe', 'Maybe']].map(([value, label]) =>
-      el('label', { className: `answer-${value}` }, el('input', { type: 'radio', name: 'status', value, required: true, checked: previous.status === value }), el('span', {}, label)))));
-    const rest = el('fieldset', { className: 'rest' },
-      el('div', { className: 'pair' }, number('Adults, including you', 'adults', previous.adults || 1, 1), number('Children', 'kids', previous.kids || 0, 0)),
-      picks('What will you eat?', 'food', invite.food.map(o => [o.id, o.label]), previous.food || []),
-      picks('What will you drink?', 'drinks', invite.drinks.map(o => [o.id, o.label]), previous.drinks || []),
-      invite.questions.map(question => question.choices.length
-        ? picks(question.label, `q-${question.id}`, question.choices.map(choice => [choice, choice]), [previous.answers?.[question.id]], 'radio')
-        : el('label', {}, question.label, el('input', { name: `q-${question.id}`, maxLength: 200, value: previous.answers?.[question.id] || '' }))));
-    const form = el('form', { className: 'rsvp', onsubmit: submit }, coming,
-      el('label', {}, 'Your name', el('input', { name: 'name', value: previous.name || invite.name, maxLength: 60, required: true, autocomplete: 'name' })),
-      rest, el('label', {}, `Message for ${host} (optional)`, el('input', { name: 'message', maxLength: 200, value: previous.message || '' })),
-      el('div', {}, el('button', { className: 'primary big' }, 'Send my RSVP'), el('p', { className: 'hint' }, 'WhatsApp opens with your answers written. Press send there to finish.')));
-    const sync = () => { const away = new FormData(form).get('status') === 'no'; rest.hidden = away; rest.disabled = away; };
-    form.addEventListener('change', sync);
-    sync();
-    root.append(el('div', { className: `guest-body${details.where ? '' : ' no-map'}` }, form, details.where && directions(details.where)));
-
+    const form = questions(invite, previous, submit);
+    form.classList.add('is-arriving');
+    form.addEventListener('animationend', event => { if (event.target === form) form.classList.remove('is-arriving'); });
+    root.append(el('div', { className: `guest-body${details.where ? '' : ' no-map'}` },
+      paint(el('div', { className: 'invite-column' }, envelope, form), design), details.where && directions(details.where)));
     function submit(event) {
       event.preventDefault();
       const data = new FormData(form), status = data.get('status');
@@ -94,5 +122,5 @@ window.Guest = (() => {
       el('form', { className: 'inline', onsubmit: event => { event.preventDefault(); if (from.value.trim()) route(from.value.trim()); } }, el('label', {}, 'Where are you starting from?', from), el('button', { className: 'primary' }, 'Show route')),
       el('div', { className: 'buttons' }, locate, open));
   }
-  return { start };
+  return { start, card };
 })();

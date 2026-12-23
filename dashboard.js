@@ -91,7 +91,7 @@ window.Dashboard = (() => {
 
   function costTable() {
     const { food, drinks, costs } = state();
-    const rows = (heading, items) => el('section', { className: 'costs' }, el('h3', {}, heading), el('ul', {}, items.map(item => {
+    const rows = (heading, items) => el('section', { className: 'costs' }, el('h3', {}, heading), !items.length && el('p', { className: 'hint' }, 'Nothing chosen yet. ', el('a', { href: '#studio', onclick: () => Studio.show(3, false) }, 'Choose what you’re serving'), '.'), el('ul', {}, items.map(item => {
       const row = el('li', {}, el('strong', {}, item.label),
         el('label', {}, 'Servings each', number(item, 'each', `Servings of ${item.label} each`, 50)), el('label', {}, 'Price per serving (₹)', number(item, 'price', `Price of one serving of ${item.label}`)),
         el('span', { className: 'servings' }), el('span', { className: 'cost' }));

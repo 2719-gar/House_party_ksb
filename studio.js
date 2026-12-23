@@ -4,6 +4,13 @@ window.Studio = (() => {
   const steps = ['Theme', 'Card', 'Details', 'Questions', 'Send'];
   let root, step = 0, selected = 1, history = [], lastEdit = '';
   const state = () => store.state;
+  // Ready-made choices: [name, servings each, rough price per serving, alcohol].
+  // The ids are fixed, so switching one off and on again keeps guests' answers.
+  const menu = (letter, rows) => rows.map(([label, each, price, adult = false], i) => ({ id: letter + i, label, each, price, adult }));
+  const menus = {
+    food: menu('f', [['Paneer tikka', 1, 120], ['Chicken tikka', 1, 150], ['Kebabs', 1, 150], ['Momos', 1, 80], ['Samosa', 2, 20], ['Spring rolls', 1, 80], ['Fries', 1, 70], ['Pizza', 2, 70], ['Burgers', 1, 100], ['Pasta', 1, 130], ['Noodles', 1, 100], ['Biryani', 1, 180], ['Butter chicken', 1, 200], ['Dal and naan', 1, 120], ['Salad', 1, 50], ['Cake', 1, 80], ['Ice cream', 1, 60]]),
+    drinks: menu('d', [['Soft drinks', 2, 25], ['Juice', 1, 40], ['Mocktails', 1, 80], ['Cold coffee', 1, 70], ['Lassi', 1, 50], ['Chai', 1, 20], ['Beer', 2, 150, true], ['Wine', 1, 250, true], ['Whisky', 2, 120, true], ['Vodka', 2, 100, true], ['Rum', 2, 80, true], ['Gin', 2, 130, true]])
+  };
   const save = () => store.save();
   const field = (label, control, className = '') => el('label', { className }, label, control);
 
@@ -238,33 +245,49 @@ window.Studio = (() => {
 
   /* 4. Questions */
   function questionsStep() {
+    const preview = el('div', { className: 'ask-preview' });
+    const drawPreview = () => {
+      const at = preview.querySelector('.rsvp-card')?.scrollTop || 0;
+      preview.replaceChildren(el('h3', {}, 'What guests see on the card'), Guest.card(state(), { compact: true }));
+      preview.querySelector('.rsvp-card').scrollTop = at;
+    };
     const optionList = (key, heading, hint, placeholder) => {
       const box = el('section', { className: 'question' });
+      const menu = menus[key];
       const draw = () => {
         const items = state()[key];
-        const name = el('input', { maxLength: 40, placeholder, required: true, ariaLabel: `Add to ${heading.toLowerCase()}` });
+        const same = (a, b) => a.label.toLowerCase() === b.label.toLowerCase();
+        const toggle = item => {
+          const chosen = items.find(o => same(o, item));
+          if (!chosen && items.length >= 20) return toast('That’s 20 options, which is the most a card can hold.');
+          state()[key] = chosen ? items.filter(o => o !== chosen) : [...items, { ...item }];
+          save(); draw(); drawPreview();
+        };
+        const all = [...menu, ...items.filter(item => !menu.some(o => same(o, item)))];
+        const name = el('input', { maxLength: 40, placeholder, required: true, ariaLabel: `Add something else to ${key}` });
         const adult = el('input', { type: 'checkbox' });
         box.replaceChildren(el('h3', {}, heading), el('p', { className: 'hint' }, hint),
-          el('ul', { className: 'chips' }, items.map(item => el('li', {}, item.label, item.adult && el('small', {}, 'adults'),
-            el('button', { type: 'button', ariaLabel: `Remove ${item.label}`, onclick: () => { state()[key] = items.filter(o => o !== item); save(); draw(); } }, '×')))),
+          el('div', { className: 'menu', role: 'group', ariaLabel: heading }, all.map(item => el('button', {
+            type: 'button', ariaPressed: String(items.some(o => same(o, item))),
+            onclick: event => { const at = [...event.currentTarget.parentNode.children].indexOf(event.currentTarget); toggle(item); box.querySelectorAll('.menu button')[at]?.focus(); }
+          }, item.label, item.adult && el('small', {}, 'adults')))),
           el('form', { className: 'inline', onsubmit: event => {
             event.preventDefault();
             const label = text(name.value, 40);
             if (!label) return;
-            if (items.length >= 20) return toast('That’s 20 options, which is the most a card can hold.');
-            items.push({ id: newId().slice(0, 4), label, each: 1, price: 0, adult: adult.checked });
-            save(); draw();
+            if (all.some(o => same(o, { label }) && items.some(i => same(i, o)))) return toast(`${label} is already on the card.`);
+            toggle(menu.find(o => same(o, { label })) || { id: newId().slice(0, 4), label, each: 1, price: 0, adult: adult.checked });
             box.querySelector('form input').focus();
           } }, name, key === 'drinks' && el('label', { className: 'check' }, adult, 'Alcohol'), el('button', {}, 'Add')));
       };
       draw();
       return box;
     };
-
     const extra = el('section', { className: 'question wide' });
     const drawExtra = () => {
       const label = el('input', { maxLength: 120, placeholder: 'Will you need parking?', required: true });
       const choices = el('input', { maxLength: 200, placeholder: 'Yes, No' });
+      drawPreview();
       extra.replaceChildren(el('h3', {}, 'Anything else you want to ask?'),
         el('ul', { className: 'asked' }, state().questions.map(question => el('li', {}, el('div', {}, el('strong', {}, question.label), el('span', {}, question.choices.length ? question.choices.join(', ') : 'Guests type an answer')),
           el('button', { type: 'button', className: 'quiet', ariaLabel: `Remove question: ${question.label}`, onclick: () => { state().questions = state().questions.filter(q => q !== question); save(); drawExtra(); } }, 'Remove')))),
@@ -279,13 +302,13 @@ window.Studio = (() => {
     };
     drawExtra();
 
-    return [title('What do you need to know?', 'Guests tap their answers. Food and drink picks go straight into your estimate.'),
-      el('div', { className: 'questions' },
-        el('section', { className: 'question wide fixed' }, el('h3', {}, 'Are you coming?'), el('ul', { className: 'chips' }, ['Yes', 'No', 'Maybe'].map(label => el('li', {}, label))), el('p', { className: 'hint' }, 'Always asked first, along with how many people are coming.')),
-        optionList('food', 'Food', 'Add every dish you’re willing to serve.', 'Momos'),
-        optionList('drinks', 'Drinks', 'Drinks marked alcohol are counted for adults only.', 'Cold coffee'), extra), footer()];
+    return [title('What will you ask your guests?', 'Tap the food and drinks you’re serving. Guests choose from them on the RSVP card, and can pick as many as they like.'),
+      el('div', { className: 'ask' },
+        el('div', { className: 'ask-list' },
+          optionList('food', 'Which food are you serving?', 'Tap all that apply.', 'Add another dish'),
+          optionList('drinks', 'Which drinks are you serving?', 'Tap all that apply. Alcohol is counted for adults only.', 'Add another drink'), extra),
+        preview), footer()];
   }
-
   /* 5. Send */
   function message(guest) {
     const { details, design } = state();
@@ -315,7 +338,7 @@ window.Studio = (() => {
     return [title('Send it out', 'Guests don’t need an account. They open the link, answer, and send it back on WhatsApp.'),
       local && el('p', { className: 'notice' }, 'This copy is running on your own computer, so these links won’t open for guests. Put the site online first.'),
       el('div', { className: 'two-up send' },
-        el('div', { className: 'card-stage' }, Cards.render(state().design, state().details)),
+        Guest.card(state()),
         el('div', { className: 'send-side' },
           el('section', {}, el('h3', {}, 'One guest at a time'),
             el('form', { className: 'inline', onsubmit: event => {
