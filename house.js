@@ -1,6 +1,6 @@
 // The house: three photographed rooms stacked like floors, with live TV screens.
 window.House = (() => {
-  const { el } = Party;
+  const { el, letters } = Party;
   const PHOTO = [1536, 1024];
   // Light positions and screen corners are measured on the photos, in photo pixels.
   const rooms = [
@@ -56,6 +56,7 @@ window.House = (() => {
       return bar;
     }));
     const tv = el('a', { id: 'tv', className: 'screen tv', role: 'link', tabIndex: 0, ariaLabel: 'Go downstairs and create an invite' }, el('em', {}, 'You coming in?'), bars, el('span', { className: 'tv-cta' }, 'Tap to start'));
+    letters(tv.querySelector('em'));
     const board = el('div', { className: 'screen board', ariaHidden: 'true' });
     building = el('div', { className: 'building' }, rooms.map((room, i) => {
       const lights = room.lights.map(([x, y, size, kind = 'flame'], n) => {

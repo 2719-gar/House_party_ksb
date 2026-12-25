@@ -1,7 +1,7 @@
-// Middle floor: choose a theme, edit the card, add details, set questions, send.
+// Middle floor: choose a theme, edit the card, add details, set questions, get the link.
 window.Studio = (() => {
-  const { el, text, newId, store, inviteLink, when, whatsapp, map, toast, copy, confetti } = Party;
-  const steps = ['Theme', 'Card', 'Details', 'Questions', 'Send'];
+  const { el, text, newId, store, inviteLink, inviteData, map, toast, copy, letters, tilt } = Party;
+  const steps = ['Theme', 'Card', 'Details', 'Questions', 'Get link'];
   let root, step = 0, selected = 1, history = [], lastEdit = '';
   const state = () => store.state;
   // Ready-made choices: [name, servings each, rough price per serving, alcohol].
@@ -15,11 +15,12 @@ window.Studio = (() => {
   const field = (label, control, className = '') => el('label', { className }, label, control);
 
   function show(next, focus = true) {
+    const again = next === step && root.firstChild; // a redraw, so nothing needs to arrive
     step = next;
     root.replaceChildren(
       el('nav', { className: 'steps', ariaLabel: 'Invitation steps' }, steps.map((name, i) =>
         el('button', { type: 'button', ariaCurrent: i === step ? 'step' : null, onclick: () => show(i) }, name))),
-      el('div', { className: 'step' }, [themeStep, cardStep, detailsStep, questionsStep, sendStep][step]()));
+      el('div', { className: again ? 'step' : 'step is-new' }, [themeStep, cardStep, detailsStep, questionsStep, linkStep][step]()));
     if (focus) {
       const heading = root.querySelector('h2');
       heading.tabIndex = -1;
@@ -30,18 +31,23 @@ window.Studio = (() => {
   const footer = (label = `Next: ${steps[step + 1]}`) => el('div', { className: 'step-foot' },
     step > 0 && el('button', { type: 'button', onclick: () => show(step - 1) }, 'Back'),
     el('button', { type: 'button', className: 'primary', onclick: () => show(step + 1) }, label));
-  const title = (heading, copyText) => el('header', { className: 'step-head' }, el('h2', {}, heading), copyText && el('p', {}, copyText));
+  const title = (heading, copyText) => {
+    const node = el('h2', {}, heading);
+    letters(node);
+    return el('header', { className: 'step-head' }, node, copyText && el('p', {}, copyText));
+  };
 
   /* 1. Theme */
   function themeStep() {
     return [title('What are you celebrating?', 'Pick a theme. You can change everything on the card next.'),
-      el('div', { className: 'themes' }, Cards.themes.map(theme => {
+      el('div', { className: 'themes' }, Cards.themes.map((theme, i) => {
         const isOn = state().design.theme === theme.id;
         const button = el('button', { type: 'button', className: `theme${isOn ? ' is-on' : ''}`, ariaPressed: String(isOn), onclick: () => {
           if (!isOn) { remember(); Object.assign(state().design, { theme: theme.id, option: 0, bg: null, blocks: null }); save(); }
           show(1);
         } }, Cards.render({ theme: theme.id, option: 0 }, {}, { label: theme.name }), el('span', {}, theme.name));
-        return button;
+        button.style.setProperty('--i', i);
+        return tilt(button);
       }))];
   }
 
@@ -190,7 +196,7 @@ window.Studio = (() => {
         el('div', { className: 'buttons' },
           el('button', { type: 'button', onclick: () => {
             remember();
-            blocks().push({ text: 'Your text', x: 250, y: 350, w: 260, size: 24, font: Cards.fonts[5], color: palette.ink, align: 'middle' });
+            blocks().push({ text: 'Your text', x: 250, y: 350, w: 260, size: 24, font: 'Anek Latin', color: palette.ink, align: 'middle' });
             save();
             select(blocks().length - 1);
           } }, 'Add text'),
@@ -237,9 +243,7 @@ window.Studio = (() => {
           field('Your name', input('host', { maxLength: 60 })),
           field('Date and time', input('when', { type: 'datetime-local' })),
           field('Address', where, 'wide'),
-          field('Note for guests', input('note', { rows: 2, maxLength: 300, placeholder: 'Dress code, parking, what to bring' }), 'wide'),
-          field('Your WhatsApp number', input('phone', { type: 'tel', maxLength: 20, placeholder: '98765 43210' }), 'wide'),
-          el('p', { className: 'hint wide' }, 'Optional. If a reply can’t reach your dashboard, the guest can send it to this WhatsApp chat. The number is included in your invite links.')),
+          field('Note for guests', input('note', { rows: 2, maxLength: 300, placeholder: 'Dress code, parking, what to bring' }), 'wide')),
         mapBox), footer()];
   }
 
@@ -263,7 +267,7 @@ window.Studio = (() => {
         box.replaceChildren(el('h3', {}, heading), el('p', { className: 'hint' }, hint),
           el('div', { className: 'menu', role: 'group', ariaLabel: heading }, all.map(item => el('button', {
             type: 'button', ariaPressed: String(items.some(o => same(o, item))),
-            onclick: event => { const at = [...event.currentTarget.parentNode.children].indexOf(event.currentTarget); toggle(item); box.querySelectorAll('.menu button')[at]?.focus(); }
+            onclick: event => { const at = [...event.currentTarget.parentNode.children].indexOf(event.currentTarget); toggle(item); const now = box.querySelectorAll('.menu button')[at]; now?.focus(); now?.classList.add('is-popped'); }
           }, item.label, item.adult && el('small', {}, 'adults')))),
           el('form', { className: 'inline', onsubmit: event => {
             event.preventDefault();
@@ -300,48 +304,79 @@ window.Studio = (() => {
           optionList('food', 'Which food are you serving?', 'Tap all that apply.', 'Add another dish'),
           optionList('drinks', 'Which drinks are you serving?', 'Tap all that apply. Alcohol is counted for adults only.', 'Add another drink'), extra), footer()];
   }
-  /* 5. Send */
-  function message(guest) {
-    const { details, design } = state();
-    const name = details.title || Cards.themeOf(design.theme).title;
-    const link = inviteLink(state(), guest);
-    return [`${guest ? `Hi ${guest.name}! ` : ''}You’re invited to ${name}.`, when(details.when), details.where].filter(Boolean).join('\n') + `\n\nOpen your invite and RSVP: ${link}`;
-  }
+  /* 5. Get the link. The host shares it however they like. */
   function ready() {
     const missing = [['when', 'date'], ['where', 'address']].filter(([key]) => !state().details[key].trim()).map(([, label]) => label);
     if (!missing.length) return true;
     show(2);
-    toast(`Add the ${missing.join(' and ')} before you send invites.`);
+    toast(`Add the ${missing.join(' and ')} first, then get your link.`);
     return false;
   }
-  const send = guest => { if (ready()) { window.open(whatsapp(message(guest)), '_blank', 'noopener'); confetti(); } };
-  const copyInvite = guest => { if (ready()) copy(message(guest), guest ? `Invite for ${guest.name} copied.` : 'Group invite copied.'); };
 
-  function sendStep() {
+  // Saves what guests see behind the link. The link itself never changes for a party.
+  const isSaved = () => state().shared === JSON.stringify(inviteData(state()));
+  async function share() {
+    if (!ready()) return false;
+    if (isSaved()) return true;
+    const { id, key } = state(), data = inviteData(state()), now = JSON.stringify(data);
+    if (!await Live.saveInvite(id, key, data)) { toast('Your invite couldn’t be saved. Check your internet connection and try again.'); return false; }
+    if (state().id !== id) return false;
+    state().shared = now;
+    save();
+    return true;
+  }
+
+  function linkStep() {
+    const shared = el('div', { className: 'shared' });
+    let copied;
+    const reveal = async event => {
+      const pressed = event?.currentTarget;
+      if (pressed) { pressed.disabled = true; pressed.textContent = 'Saving…'; }
+      const saved = await share();
+      if (pressed) { pressed.disabled = false; pressed.textContent = label; }
+      if (!saved || (pressed && !shared.isConnected)) return;
+      const link = inviteLink(state());
+      const box = el('input', { readOnly: true, value: link, ariaLabel: 'Your invite link', onfocus: () => box.select() });
+      shared.replaceChildren(box, el('div', { className: 'buttons' },
+        el('button', { type: 'button', className: 'primary', onclick: event => {
+          const button = event.currentTarget;
+          box.select();
+          copy(link, 'Link copied. Paste it wherever you like.');
+          button.classList.add('is-popped');
+          clearTimeout(copied);
+          copied = setTimeout(() => button.classList.remove('is-popped'), 600);
+        } }, 'Copy link'),
+        el('a', { className: 'button', href: link, target: '_blank', rel: 'noopener' }, 'Open it as a guest')),
+        el('p', { className: 'hint' }, 'Send this one link to everyone. If you change something later, come back here and update it. The link stays the same.'));
+      if (!pressed) return;
+      shared.classList.add('is-open');
+      shared.querySelector('button').focus({ preventScroll: true });
+    };
+    const label = state().shared ? 'Update my invite' : 'Get my invite link';
+    if (state().shared && isSaved()) reveal();
+    else shared.append(el('p', { className: 'hint' }, state().shared ? 'You’ve changed the invite. Update it so guests see the new version. Your link stays the same.' : 'One link for everyone. Guests type their own name.'),
+      el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary big', onclick: reveal }, label)));
+
     const listBox = el('ul', { className: 'people' });
     const draw = () => listBox.replaceChildren(...state().guests.map(guest => el('li', {}, el('div', {}, el('strong', {}, guest.name), el('span', {}, Party.STATUS[guest.status])),
-      el('div', { className: 'buttons' },
-        el('button', { type: 'button', ariaLabel: `Send ${guest.name} the invite on WhatsApp`, onclick: () => send(guest) }, 'WhatsApp'),
-        el('button', { type: 'button', ariaLabel: `Copy the invite for ${guest.name}`, onclick: () => copyInvite(guest) }, 'Copy')))));
+      el('button', { type: 'button', ariaLabel: `Copy the link for ${guest.name}`, onclick: async () => { if (await share()) copy(inviteLink(state(), guest), `Link for ${guest.name} copied.`); } }, 'Copy link'))));
     draw();
     const name = el('input', { maxLength: 60, placeholder: 'Guest name', required: true, ariaLabel: 'Guest name' });
     const local = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
-    return [title('Send it out', 'Guests don’t need an account. They open the link and answer, and their reply appears on your dashboard.'),
-      local && el('p', { className: 'notice' }, 'This copy is running on your own computer, so these links won’t open for guests. Put the site online first.'),
+    return [title('Get your invite link', 'Share it anywhere you like. Guests open it and answer, and their reply appears on your dashboard.'),
+      local && el('p', { className: 'notice' }, 'This copy is running on your own computer, so these links won’t open for guests. Use the online version.'),
       el('div', { className: 'two-up send' },
-        Cards.render(state().design, state().details),
+        tilt(el('div', { className: 'alive sheen' }, Cards.render(state().design, state().details))),
         el('div', { className: 'send-side' },
-          el('section', {}, el('h3', {}, 'One guest at a time'),
+          el('section', {}, el('h3', {}, 'Your invite link'), shared),
+          el('section', {}, el('h3', {}, 'A personal link (optional)'), el('p', { className: 'hint' }, 'Add a name and that guest’s invite greets them by name.'),
             el('form', { className: 'inline', onsubmit: event => {
               event.preventDefault();
               if (!text(name.value, 60)) return;
               state().guests.push({ id: newId(), name: text(name.value, 60), status: 'waiting', adults: 1, kids: 0, food: [], drinks: [], answers: {}, message: '' });
               save(); draw();
               name.value = ''; name.focus();
-            } }, name, el('button', {}, 'Add')), listBox),
-          el('section', {}, el('h3', {}, 'A whole group'), el('p', { className: 'hint' }, 'One link for a group chat. Guests type their own name.'),
-            el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary', onclick: () => send() }, 'Send to a group'), el('button', { type: 'button', onclick: () => copyInvite() }, 'Copy group invite'))),
-          el('button', { type: 'button', className: 'quiet', onclick: () => { if (ready()) window.open(inviteLink(state()), '_blank', 'noopener'); } }, 'Open the guest page'))),
+            } }, name, el('button', {}, 'Add')), listBox))),
       el('div', { className: 'step-foot' }, el('button', { type: 'button', onclick: () => show(3) }, 'Back'), el('a', { className: 'button primary', href: '#dashboard' }, 'Go down to the dashboard'))];
   }
 

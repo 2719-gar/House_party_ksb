@@ -1,7 +1,8 @@
 // Ground floor: what guests answered, and what the party will cost.
 window.Dashboard = (() => {
-  const { el, newId, store, STATUS, readReply, cleanReply, estimate, money, toast, copy } = Party;
+  const { el, newId, store, STATUS, readReply, cleanReply, estimate, money, toast, copy, confirmThen, roll, confetti } = Party;
   let root, resultBox, openGuest = null;
+  let shownTotal = 0, shownTally = {}, arrived = new Set();
   const state = () => store.state;
 
   function record(message) {
@@ -26,16 +27,17 @@ window.Dashboard = (() => {
     const names = [];
     for (const row of rows) {
       const reply = cleanReply({ ...row.data, p: state().id, i: row.guest });
-      if (reply) { put(reply.guest); names.push([reply.guest.name, STATUS[reply.guest.status].toLowerCase()]); }
+      if (reply) { put(reply.guest); arrived.add(reply.guest.id); names.push([reply.guest.name, STATUS[reply.guest.status].toLowerCase()]); }
       state().seen = Math.max(state().seen || 0, row.seq);
     }
     store.save();
     if (names.length) toast(names.length === 1 ? `${names[0][0]} just replied: ${names[0][1]}.` : `${names.length} new replies.`);
+    if (names.some(([, status]) => status === STATUS.yes.toLowerCase())) confetti();
     // Don't redraw a field while the host is typing in it.
     if (!root.contains(document.activeElement) || !document.activeElement.matches('input, select')) refresh();
     else document.activeElement.addEventListener('blur', () => setTimeout(refresh), { once: true });
   }
-  const statusText = () => ({ on: 'Live. New replies appear here by themselves.', connecting: 'Connecting to live replies…', offline: 'Live replies aren’t connecting right now. It keeps trying, and WhatsApp replies still work.' })[Live.status] || 'Tap the link in a guest’s WhatsApp message in this same browser, or paste the message below.';
+  const statusText = () => ({ on: 'Live. New replies appear here by themselves.', connecting: 'Connecting to live replies…', offline: 'Live replies aren’t connecting right now. It keeps trying.' })[Live.status] || 'Live replies are off. Paste a guest’s RSVP message below.';
   function showStatus() {
     const line = root?.querySelector('.live');
     if (!line || (line.dataset.status === Live.status)) return;
@@ -54,13 +56,12 @@ window.Dashboard = (() => {
     const details = el('details', { open: openGuest === guest.id, ontoggle: () => { if (details.open) openGuest = guest.id; else if (openGuest === guest.id) openGuest = null; } },
       el('summary', {}, el('strong', {}, guest.name)),
       el('dl', {}, facts.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value)))),
-      el('button', { type: 'button', className: 'quiet', onclick: () => {
-        if (!confirm(`Remove ${guest.name} and their answers?`)) return;
+      el('button', { type: 'button', className: 'quiet', onclick: () => confirmThen(`Remove ${guest.name} and their answers?`, 'Remove', () => {
         state().guests = state().guests.filter(g => g.id !== guest.id);
         store.save(); refresh();
         Live.remove(state().id, state().key, guest.id).then(done => { if (!done) toast(`Removed here, but ${guest.name}’s reply couldn’t be deleted from the database.`); });
-      } }, 'Remove guest'));
-    return el('li', { className: `is-${guest.status}` }, details, status);
+      }) }, 'Remove guest'));
+    return el('li', { className: `is-${guest.status}${arrived.delete(guest.id) ? ' is-new' : ''}` }, details, status);
   }
 
   function answers() {
@@ -91,9 +92,12 @@ window.Dashboard = (() => {
     const budget = Number(costs.budget);
     House.board(state().guests.filter(guest => guest.status === 'yes').reduce((n, guest) => n + guest.adults + guest.kids, 0), money(sums.total));
     const unpriced = [...sums.food, ...sums.drinks].filter(line => !line.item.price).map(line => line.item.label);
+    const total = el('p', { className: 'total' });
+    roll(total, shownTotal, sums.total, money);
+    shownTotal = sums.total;
     resultBox.replaceChildren(
       el('p', { className: 'total-label' }, `Estimate for ${sums.heads} ${sums.heads === 1 ? 'person' : 'people'}`),
-      el('p', { className: 'total' }, money(sums.total)), el('p', {}, `${money(sums.perHead)} each`),
+      total, el('p', {}, `${money(sums.perHead)} each`),
       el('dl', {}, rows.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, money(value))))),
       budget > 0 ? el('p', { className: sums.total > budget ? 'over' : 'under' }, sums.total > budget ? `${money(sums.total - budget)} over budget` : `${money(budget - sums.total)} left in budget`) : '',
       unpriced.length ? el('p', { className: 'under' }, `Not counted yet, because there’s no price: ${unpriced.join(', ')}`) : '',
@@ -143,16 +147,17 @@ window.Dashboard = (() => {
     const basis = el('select', { onchange: () => { costs.basis = basis.value; store.save(); result(); } },
       [['yes', 'Only guests who said yes'], ['maybe', 'Yes and maybe'], ['all', 'Everyone who might come']].map(([value, label]) => el('option', { value }, label)));
     basis.value = costs.basis;
-    resultBox = el('div', { className: 'result', ariaLive: 'polite' });
+    resultBox = el('div', { className: 'result' });
+    const tallyNode = status => { const node = roll(el('dd'), shownTally[status] || 0, tally(status)); shownTally[status] = tally(status); return node; };
     const strip = el('div', { className: 'strip', ariaHidden: 'true' }, ['yes', 'maybe', 'no', 'waiting'].filter(tally).map(status => { const part = el('i', { className: `is-${status}` }); part.style.flexGrow = tally(status); return part; }));
 
     root.replaceChildren(
       el('header', { className: 'step-head' }, el('h2', { tabIndex: -1 }, 'Who’s coming, and what it costs')),
       el('section', { className: 'replies' },
-        el('dl', { className: 'tallies' }, ['yes', 'maybe', 'no', 'waiting'].map(status => el('div', { className: `is-${status}` }, el('dd', {}, String(tally(status))), el('dt', {}, STATUS[status])))), strip,
+        el('dl', { className: 'tallies' }, ['yes', 'maybe', 'no', 'waiting'].map(status => el('div', { className: `is-${status}` }, tallyNode(status), el('dt', {}, STATUS[status])))), strip,
         el('p', { className: 'live', role: 'status' }),
-        guests.length ? el('ul', { className: 'guest-list' }, guests.map(guestRow)) : el('p', { className: 'empty' }, 'No guests yet. ', el('a', { href: '#studio', onclick: () => Studio.show(4, false) }, 'Send your first invite'), '.'),
-        el('details', { className: 'by-hand', open: Live.status === 'off' }, el('summary', {}, 'Got a reply on WhatsApp instead?'),
+        guests.length ? el('ul', { className: 'guest-list' }, guests.map(guestRow)) : el('p', { className: 'empty' }, 'No guests yet. ', el('a', { href: '#studio', onclick: () => Studio.show(4, false) }, 'Get your invite link'), '.'),
+        el('details', { className: 'by-hand', open: Live.status === 'off' }, el('summary', {}, 'Did a guest send you their RSVP as a message?'),
           el('form', { className: 'inline', onsubmit: event => { event.preventDefault(); if (record(reply.value)) refresh(); } }, reply, el('button', { className: 'primary' }, 'Add reply')),
           el('p', { className: 'hint' }, 'Or tap the link in the message, in this same browser.'))),
       el('section', {}, el('h2', {}, 'What they picked'), answers()),
@@ -163,12 +168,11 @@ window.Dashboard = (() => {
             el('label', {}, 'Count', basis), el('label', {}, 'People hosting', number(costs, 'hosts', 'People hosting', 20)),
             el('label', {}, 'Extra food and drink (%)', number(costs, 'extra', 'Extra percentage', 100)), el('label', {}, 'Budget (₹)', number(costs, 'budget', 'Budget', 1e8))), costTable()),
           resultBox)),
-      el('footer', { className: 'foot' }, el('p', { className: 'hint' }, 'Your party is saved in this browser, so open the dashboard here.'), el('button', { type: 'button', className: 'quiet', onclick: () => {
-        if (!confirm('Start a new party? This deletes the current card, guests and answers, and invites you’ve already sent stop collecting live replies.')) return;
+      el('footer', { className: 'foot' }, el('p', { className: 'hint' }, 'Your party is saved in this browser, so open the dashboard here.'), el('button', { type: 'button', className: 'quiet', onclick: () => confirmThen('Start a new party? This deletes the current card, guests and answers, and invites you’ve already sent stop collecting live replies.', 'Start a new party', () => {
         const { id, key } = state();
         Live.remove(id, key).then(done => { if (!done) toast('The old party is gone from this browser, but its replies couldn’t be deleted from the database.'); });
         store.reset(); refresh(); Studio.show(0, false); location.hash = '#studio';
-      } }, 'Start a new party')));
+      }) }, 'Start a new party')));
     result();
     showStatus();
   }

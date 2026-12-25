@@ -1,6 +1,6 @@
 -- House Party: live RSVPs. Run once in the Supabase SQL editor.
 -- The tables sit in a private schema the web API cannot reach. The site only
--- calls the four functions below. Reading or deleting replies needs the
+-- calls the functions below. Reading or deleting replies needs the
 -- party's host key, which stays in the host's browser and is stored here
 -- only as a hash.
 
@@ -74,3 +74,25 @@ revoke all on function public.open_party(text, text), public.send_reply(text, te
   public.read_replies(text, text, bigint), public.delete_replies(text, text, text) from public, authenticated;
 grant execute on function public.open_party(text, text), public.send_reply(text, text, jsonb),
   public.read_replies(text, text, bigint), public.delete_replies(text, text, text) to anon;
+
+-- House Party: short invite links. Safe to run more than once.
+alter table private.parties add column if not exists invite jsonb;
+
+-- Host: save the card, details and questions behind the short link.
+create or replace function public.save_invite(p_party text, p_key text, p_data jsonb)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 30000 then return false; end if;
+  if not public.open_party(p_party, p_key) then return false; end if;
+  update private.parties set invite = p_data where id = p_party;
+  return true;
+end $$;
+
+-- Guest: open an invite. Anyone with the link's code can read it.
+create or replace function public.read_invite(p_party text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select invite from private.parties where id = p_party
+$$;
+
+revoke all on function public.save_invite(text, text, jsonb), public.read_invite(text) from public, authenticated;
+grant execute on function public.save_invite(text, text, jsonb), public.read_invite(text) to anon;

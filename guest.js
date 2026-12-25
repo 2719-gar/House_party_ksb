@@ -1,6 +1,6 @@
 // What a guest sees: the envelope opens, then the card, the questions and the map.
 window.Guest = (() => {
-  const { el, newId, text, count, linkTo, readInvite, whatsapp, map, copy, confetti, toast } = Party;
+  const { el, newId, text, count, linkTo, readInvite, readCode, cleanInvite, map, copy, confetti, toast, letters } = Party;
 
   /* The RSVP card: artwork on top, the questions underneath in the same colours. */
   const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
@@ -38,13 +38,22 @@ window.Guest = (() => {
     return form;
   }
 
-  function start(root) {
+  // A short link holds a code, so fetch the invite first. Older links carry it all.
+  async function start(root) {
     root.hidden = false;
-    const invite = readInvite(location.hash);
-    if (!invite) {
-      root.append(el('div', { className: 'broken' }, el('h1', {}, 'This invite link is incomplete'), el('p', {}, 'Ask your host to send it again, then open the full link.')));
-      return;
+    addEventListener('hashchange', () => location.reload());
+    const say = (heading, line, ...more) => root.replaceChildren(el('div', { className: 'broken' }, el('h1', {}, heading), line && el('p', {}, line), more));
+    const code = readCode(location.hash);
+    let invite = code ? null : readInvite(location.hash);
+    if (code) {
+      say('Opening your invite…');
+      try { invite = cleanInvite(await Live.readInvite(code.party)); }
+      catch { return say('Your invite didn’t load', 'Check your internet connection, then try again.', el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary', onclick: () => location.reload() }, 'Try again'))); }
+      if (!invite) return say('This invite isn’t available', 'The host may have ended it, or the link may be incomplete. Ask them to send it again.');
+      Object.assign(invite, code);
+      root.replaceChildren();
     }
+    if (!invite) return say('This invite link is incomplete', 'Ask your host to send it again, then open the full link.');
     const { details, design } = invite;
     const title = details.title || Cards.themeOf(design.theme).title;
     document.title = `You’re invited: ${title}`;
@@ -57,8 +66,12 @@ window.Guest = (() => {
     if (invite.id && previous.id !== invite.id) previous = {};
     const id = invite.id || previous.id || newId();
 
-    const envelope = el('div', { className: 'envelope' }, el('div', { className: 'envelope-back' }), el('div', { className: 'envelope-card' }, Cards.render(design, details)), el('div', { className: 'envelope-front' }), el('div', { className: 'envelope-flap' }));
-    root.append(el('header', { className: 'arrival' }, el('h1', {}, invite.name ? `${invite.name}, you’re invited` : 'You’re invited')));
+    const envelope = el('div', { className: 'envelope' }, el('div', { className: 'envelope-back' }), el('div', { className: 'envelope-card alive sheen' }, Cards.render(design, details)), el('div', { className: 'envelope-front' }), el('div', { className: 'envelope-flap' }));
+    const greeting = el('h1', {}, invite.name ? `${invite.name}, you’re invited` : 'You’re invited');
+    letters(greeting);
+    root.append(el('header', { className: 'arrival' }, greeting));
+    // The card's words arrive once. A later redraw must not hide them again.
+    setTimeout(() => envelope.classList.add('is-settled'), 4200);
 
     // Text is measured to fit the card, so draw it again once its font arrives.
     document.fonts.addEventListener('loadingdone', () => envelope.querySelector('.card').replaceWith(Cards.render(design, details)));
@@ -89,7 +102,7 @@ window.Guest = (() => {
       sending = button.disabled = false;
       button.textContent = 'Send my RSVP';
       const change = el('button', { type: 'button', className: 'quiet', onclick: () => done.replaceWith(form) }, 'Change my answers');
-      const finish = (...parts) => { done.append(...parts); form.replaceWith(done); done.querySelector('h2').focus(); };
+      const finish = (...parts) => { done.append(...parts); letters(done.querySelector('h2')); form.replaceWith(done); done.querySelector('h2').focus(); };
       const done = el('section', { className: 'rsvp done' });
       if (arrived) {
         if (status === 'yes') confetti();
@@ -97,17 +110,15 @@ window.Guest = (() => {
           el('p', {}, `Your answers are on ${details.host || 'your host'}’s dashboard. You don’t need to do anything else.`), el('div', { className: 'buttons' }, change));
       }
 
-      // The database couldn't be reached, so hand the reply to WhatsApp.
+      // The database couldn't be reached, so let the guest retry or pass the reply on.
       const link = linkTo('reply', { p: invite.party, i: id, ...packed });
       const message = [`RSVP from ${reply.name}: ${{ yes: 'I’m coming', maybe: 'I might come', no: 'I can’t make it' }[status]} to ${title}.`,
         status !== 'no' && people > 1 && `${people} of us in total.`, food && `Food: ${food}`, drinks && `Drinks: ${drinks}`, reply.message].filter(Boolean).join('\n') + `\n\nTap to add my answers to your dashboard: ${link}`;
-      const url = whatsapp(message, details.phone);
-      finish(el('h2', { tabIndex: -1 }, 'One more step: send it on WhatsApp'),
-        el('p', {}, `Your answers couldn’t reach the dashboard directly. Send them to ${details.host || 'your host'} on WhatsApp instead.`),
-        el('div', { className: 'buttons' }, el('a', { className: 'button primary', href: url, target: '_blank', rel: 'noopener' }, 'Send on WhatsApp'),
-          el('button', { type: 'button', onclick: () => copy(message, 'RSVP copied. Send it to your host.') }, 'Copy my RSVP'), change));
+      const again = el('button', { type: 'button', className: 'primary', onclick: () => { done.replaceWith(form); form.requestSubmit(); } }, 'Try again');
+      finish(el('h2', { tabIndex: -1 }, 'That didn’t go through'),
+        el('p', {}, `Your answers haven’t reached ${details.host || 'your host'} yet. Try again, or copy your RSVP and send it to them yourself.`),
+        el('div', { className: 'buttons' }, again, el('button', { type: 'button', onclick: () => copy(message, 'RSVP copied. Send it to your host.') }, 'Copy my RSVP'), change));
     }
-    addEventListener('hashchange', () => location.reload());
   }
 
   function directions(address) {

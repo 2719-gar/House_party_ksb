@@ -4,13 +4,14 @@
   const floors = ['', 'studio', 'dashboard'];
   const $ = id => document.getElementById(id);
 
-  if (location.hash.startsWith('#invite=')) {
+  if (Party.isInvite(location.hash)) {
     document.body.classList.add('is-guest');
     Guest.start($('guest'));
     return;
   }
 
   store.load();
+  if (Party.isTest) document.querySelector('.brand').textContent = 'Test copy';
   if (!Cards.isCurrent(store.state.design)) Object.assign(store.state.design, { theme: Cards.themeOf(store.state.design.theme).id, option: 0, bg: null, fx: 'sparkle', blocks: null });
   store.save();
   $('host').hidden = false;
@@ -35,7 +36,7 @@
   }
 
   function route(focus) {
-    if (location.hash.startsWith('#invite=')) return location.reload();
+    if (Party.isInvite(location.hash)) return location.reload();
     if (location.hash.startsWith('#reply=')) {
       Dashboard.record(location.hash);
       history.replaceState(null, '', '#dashboard');
@@ -59,6 +60,21 @@
   }
   $('tv').addEventListener('click', enterTv);
   $('tv').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); enterTv(); } });
+
+  // The headline's letters stretch as they arrive, when the pointer comes near, and to the music.
+  let count = 0;
+  for (const line of $('headline').children) count = Party.letters(line, count);
+  const chars = [...$('headline').querySelectorAll('.ch')];
+  let pointer = null;
+  addEventListener('pointermove', event => {
+    if (document.body.dataset.floor !== '0' || event.pointerType === 'touch' || still.matches) return;
+    if (!pointer) requestAnimationFrame(() => {
+      const near = chars.map(char => { const box = char.getBoundingClientRect(); return Math.max(0, 1 - Math.hypot(box.left + box.width / 2 - pointer.x, box.top + box.height / 2 - pointer.y) / 190); });
+      chars.forEach((char, i) => char.style.setProperty('--near', near[i].toFixed(2)));
+      pointer = null;
+    });
+    pointer = { x: event.clientX, y: event.clientY };
+  });
 
   // Keep open tabs in step, for example when a reply link opens a new one.
   addEventListener('storage', event => { if (event.key === store.KEY && event.newValue) { store.load(); Studio.refresh(); Dashboard.refresh(); } });
@@ -100,6 +116,7 @@
       nextAt = audio.currentTime + .05;
       timer = setInterval(schedule, 80);
     }
+    document.body.classList.toggle('is-playing', !playing);
     $('music').textContent = playing ? 'Play the music' : 'Stop the music';
   });
 })();

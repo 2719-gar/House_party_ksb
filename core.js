@@ -7,13 +7,15 @@ window.Party = (() => {
   const STATUS = { waiting: 'No reply yet', yes: 'Coming', maybe: 'Maybe', no: 'Not coming' };
 
   /* Saved party */
-  const KEY = 'house-party-2';
+  // The test copy at /test/ shares the live site's storage, so it keeps its party apart.
+  const isTest = location.pathname.includes('/test/');
+  const KEY = isTest ? 'house-party-test' : 'house-party-2';
   const fresh = () => ({
     id: newId(),
     key: newKey(), // proves to the database that this browser is the host; never put in a link
     seen: 0,
     design: { theme: 'houseparty', option: 0, bg: null, fx: 'sparkle', blocks: null },
-    details: { title: '', host: '', when: '', where: '', note: '', phone: '' },
+    details: { title: '', host: '', when: '', where: '', note: '' },
     food: [],
     drinks: [],
     questions: [],
@@ -21,12 +23,13 @@ window.Party = (() => {
     costs: { hosts: 1, extra: 10, budget: '', basis: 'all', fixed: [{ id: newId(), label: 'Ice, cups and plates', price: 400 }] }
   });
   const store = { state: null };
-  store.load = () => { try { store.state = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { store.state = fresh(); } store.state.key ??= newKey(); };
+  store.load = () => { try { store.state = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { store.state = fresh(); } store.state.key ??= newKey(); delete store.state.details.phone; };
   store.save = () => { try { localStorage.setItem(KEY, JSON.stringify(store.state)); } catch { toast('This browser is blocking storage, so your party won’t be saved.'); } };
   store.reset = () => { store.state = fresh(); store.save(); };
   store.KEY = KEY;
 
-  /* Links: the data travels after the "#", so it never reaches a server. */
+  /* Links. An invite link is short: a code for the invite saved in the database.
+     Reply links, and invite links from before that, carry their data after the "#". */
   function encode(data) {
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     let binary = '';
@@ -43,22 +46,33 @@ window.Party = (() => {
   const linkTo = (kind, data) => `${location.href.split('#')[0]}#${kind}=${encode(data)}`;
   const list = (value, max) => Array.isArray(value) ? value.slice(0, max) : [];
 
+  const isInvite = hash => /^#(i|invite)=/.test(hash);
   function inviteLink(state, guest) {
-    const { design, details, food, drinks, questions } = state;
-    return linkTo('invite', {
-      p: state.id, i: guest?.id, n: guest?.name, d: design, e: details,
+    const name = guest && encodeURIComponent(guest.name).replace(/[-.!~*'()_]/g, c => '%' + c.charCodeAt(0).toString(16));
+    return `${location.origin}${location.pathname.replace(/index\.html$/, '')}#i=${state.id}${guest ? `-${guest.id}-${name}` : ''}`;
+  }
+  // Reads a short link: the party, and the guest when the link is personal.
+  function readCode(hash) {
+    const [, party, id = '', name = ''] = /^#i=([a-z0-9]{6,20})(?:-([a-z0-9]{6,20})-([^-]*))?/.exec(hash) || [];
+    if (!party) return null;
+    try { return { party, id, name: text(decodeURIComponent(name), 60) }; } catch { return { party, id, name: '' }; }
+  }
+  // What guests need to see. This is what the database keeps.
+  function inviteData({ id, design, details, food, drinks, questions }) {
+    return {
+      p: id, d: design, e: details,
       f: food.map(o => [o.id, o.label]), k: drinks.map(o => [o.id, o.label, o.adult ? 1 : 0]),
       q: questions.map(q => [q.id, q.label, ...q.choices])
-    });
+    };
   }
-  function readInvite(hash) {
-    const data = decode((/#invite=([\w-]+)/.exec(hash) || [])[1] || '');
+  const readInvite = hash => cleanInvite(decode((/#invite=([\w-]+)/.exec(hash) || [])[1] || ''));
+  function cleanInvite(data) {
     if (!data || !data.p) return null;
     const e = data.e || {};
     const options = value => list(value, 20).filter(Array.isArray).map(([id, label, adult]) => ({ id: text(id, 12), label: text(label, 40), adult: !!adult }));
     return {
       party: text(data.p, 20), id: text(data.i, 20), name: text(data.n, 60), design: Cards.clean(data.d),
-      details: { title: text(e.title, 80), host: text(e.host, 60), when: text(e.when, 20), where: text(e.where, 200), note: text(e.note, 300), phone: text(e.phone, 20) },
+      details: { title: text(e.title, 80), host: text(e.host, 60), when: text(e.when, 20), where: text(e.where, 200), note: text(e.note, 300) },
       food: options(data.f), drinks: options(data.k),
       questions: list(data.q, 10).filter(Array.isArray).map(([id, label, ...choices]) => ({ id: text(id, 12), label: text(label, 120), choices: choices.slice(0, 8).map(c => text(c, 40)) }))
     };
@@ -109,11 +123,6 @@ window.Party = (() => {
     const date = new Date(value);
     return isNaN(date) ? '' : date.toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   };
-  function whatsapp(message, phone = '') {
-    let digits = phone.replace(/\D/g, '').replace(/^0+/, '');
-    if (digits.length === 10 && !phone.trim().startsWith('+')) digits = `91${digits}`;
-    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-  }
 
   /* Google Maps, without an API key */
   const map = {
@@ -144,10 +153,63 @@ window.Party = (() => {
   }
   async function copy(message, done) {
     try { await navigator.clipboard.writeText(message); toast(done); }
-    catch { window.prompt('Copy this text:', message); }
+    catch {
+      // Some browsers block the clipboard, so try the older way, then show the text.
+      const box = el('textarea', { value: message, readOnly: true, rows: 5, ariaLabel: 'Text to copy' });
+      const sheet = dialog('Copy this', [box], [['Done', true]]);
+      box.focus(); box.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) { sheet.close(); toast(done); }
+    }
+  }
+  // Built into the page, because some in-app browsers don't show confirm() boxes.
+  function dialog(message, body, choices, onpick) {
+    const node = el('dialog', { className: 'ask-box', onclose: () => node.remove() }, el('p', {}, message), body,
+      el('div', { className: 'buttons' }, choices.map(([label, value], i) => el('button', { type: 'button', className: i ? '' : 'primary', onclick: () => { node.close(); onpick?.(value); } }, label))));
+    document.body.append(node);
+    node.showModal();
+    return node;
+  }
+  const confirmThen = (message, label, action) => dialog(message, [], [[label, true], ['Cancel', false]], yes => { if (yes) action(); });
+  /* Motion */
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  // Splits a line into letters that arrive one after another. Screen readers get the whole line.
+  function letters(node, from = 0) {
+    const line = node.textContent;
+    let i = from;
+    const words = line.split(' ').map(word => el('span', { className: 'word' }, [...word].map(letter => { const span = el('span', { className: 'ch' }, letter); span.style.setProperty('--i', i++); return span; })));
+    node.replaceChildren(el('span', { className: 'sr' }, line), el('span', { ariaHidden: 'true' }, words.flatMap((word, n) => n ? [' ', word] : [word])));
+    return i;
+  }
+  // Rolls a number from its old value to the new one.
+  function roll(node, from, to, format = String) {
+    node.textContent = format(to);
+    if (from === to || still.matches || document.hidden) return node;
+    const began = performance.now(), length = 800;
+    const tick = now => {
+      const at = Math.min(1, Math.max(0, (now - began) / length)), eased = 1 - (1 - at) ** 4;
+      node.textContent = format(Math.round(from + (to - from) * eased));
+      if (at < 1 && node.isConnected) requestAnimationFrame(tick);
+    };
+    setTimeout(() => { requestAnimationFrame(tick); });
+    setTimeout(() => { node.textContent = format(to); }, length + 200);
+    return node;
+  }
+  // Leans a card towards the pointer.
+  function tilt(node) {
+    node.classList.add('tilt');
+    node.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      const box = node.getBoundingClientRect(), x = (event.clientX - box.left) / box.width - .5, y = (event.clientY - box.top) / box.height - .5;
+      node.style.setProperty('--ry', `${(x * 14).toFixed(1)}deg`);
+      node.style.setProperty('--rx', `${(-y * 11).toFixed(1)}deg`);
+    });
+    node.addEventListener('pointerleave', () => { node.style.removeProperty('--ry'); node.style.removeProperty('--rx'); });
+    return node;
   }
   function confetti() {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (still.matches) return;
     const colors = ['#d9b36c', '#f3d9a4', '#a8323f', '#f8ecdc'];
     const layer = el('div', { className: 'confetti', ariaHidden: 'true' }, Array.from({ length: 70 }, (_, i) => {
       const bit = el('i');
@@ -158,5 +220,5 @@ window.Party = (() => {
     setTimeout(() => layer.remove(), 4500);
   }
 
-  return { text, count, newId, STATUS, store, linkTo, inviteLink, readInvite, readReply, cleanReply, estimate, money, when, whatsapp, map, el, toast, copy, confetti };
+  return { isTest, text, count, newId, STATUS, store, linkTo, isInvite, inviteLink, readCode, inviteData, readInvite, cleanInvite, readReply, cleanReply, estimate, money, when, map, el, toast, copy, confirmThen, letters, roll, tilt, confetti };
 })();

@@ -1,7 +1,7 @@
 // Card themes, artwork and rendering. Every card is an SVG, 500 by 700.
 window.Cards = (() => {
   const W = 500, H = 700, GOLD = '#d9b36c', CREAM = '#f8ecdc';
-  const fonts = ['Bodoni Moda', 'Italiana', 'Cormorant Garamond', 'Pinyon Script', 'Josefin Sans', 'Figtree'];
+  const fonts = ['Anybody', 'Anek Latin', 'Rozha One', 'Limelight', 'Chonburi', 'Bodoni Moda', 'Italiana', 'Cormorant Garamond', 'Pinyon Script', 'Josefin Sans', 'Figtree'];
   const layouts = ['Photo', 'Arch', 'Classic'];
 
   /* crop: the part of the photo behind the whole card [x, y, width], 5:7.
@@ -15,15 +15,15 @@ window.Cards = (() => {
     ]
   });
   const themes = [
-    theme('birthday', 'Birthday', 'Birthday Dinner', 'Cake at midnight', 'Bodoni Moda', 'kitchen.webp', [900, 436, 420], [975, 690, 270], 'high', '#3a1220', '#f4e7e0'),
-    theme('houseparty', 'House party', 'House Party', 'Good music, better company', 'Italiana', 'lounge.webp', [850, 110, 640], [900, 270, 430], 'low', '#150e0b', '#f1e8da'),
-    theme('housewarming', 'Housewarming', 'Come See Our New Home', 'The boxes are unpacked', 'Cormorant Garamond', 'study.webp', [640, 130, 420], [860, 290, 270], 'low', '#2c1b0f', '#f0e6d4'),
-    theme('dinner', 'Dinner party', 'Dinner at Ours', 'Come hungry', 'Bodoni Moda', 'kitchen.webp', [470, 128, 640], [555, 560, 400], 'low', '#2b0f11', '#f3e8dc'),
-    theme('cocktail', 'Cocktail night', 'Cocktail Hour', 'Shaken, stirred, slightly late', 'Italiana', 'kitchen.webp', [880, 20, 440], [930, 130, 330], 'low', '#0f2a24', '#e9ece0'),
-    theme('anniversary', 'Anniversary', 'Our Anniversary', 'Celebrate with us', 'Pinyon Script', 'kitchen.webp', [60, 436, 420], [90, 470, 310], 'low', '#4a0f1c', '#f6e8e4'),
-    theme('movie', 'Movie night', 'Movie Night', 'Lights off at eight', 'Josefin Sans', 'study.webp', [110, 60, 560], [380, 360, 400], 'high', '#111827', '#e6e8ea'),
-    theme('games', 'Game night', 'Game Night', 'Bring your poker face', 'Josefin Sans', 'lounge.webp', [440, 408, 440], [480, 590, 330], 'low', '#1d2416', '#ebead9'),
-    theme('gettogether', 'Get-together', 'It’s Been Too Long', 'Everyone, one room', 'Cormorant Garamond', 'kitchen.webp', [322, 170, 360], [330, 180, 330], 'low', '#2c1a29', '#efe6ea')
+    theme('birthday', 'Birthday', 'Birthday Dinner', 'Cake at midnight', 'Rozha One', 'kitchen.webp', [900, 436, 420], [975, 690, 270], 'high', '#3a1220', '#f4e7e0'),
+    theme('houseparty', 'House party', 'House Party', 'Good music, better company', 'Anybody', 'lounge.webp', [850, 110, 640], [900, 270, 430], 'low', '#150e0b', '#f1e8da'),
+    theme('housewarming', 'Housewarming', 'Come See Our New Home', 'The boxes are unpacked', 'Chonburi', 'study.webp', [640, 130, 420], [860, 290, 270], 'low', '#2c1b0f', '#f0e6d4'),
+    theme('dinner', 'Dinner party', 'Dinner at Ours', 'Come hungry', 'Rozha One', 'kitchen.webp', [470, 128, 640], [555, 560, 400], 'low', '#2b0f11', '#f3e8dc'),
+    theme('cocktail', 'Cocktail night', 'Cocktail Hour', 'Shaken, stirred, slightly late', 'Limelight', 'kitchen.webp', [880, 20, 440], [930, 130, 330], 'low', '#0f2a24', '#e9ece0'),
+    theme('anniversary', 'Anniversary', 'Our Anniversary', 'Celebrate with us', 'Rozha One', 'kitchen.webp', [60, 436, 420], [90, 470, 310], 'low', '#4a0f1c', '#f6e8e4'),
+    theme('movie', 'Movie night', 'Movie Night', 'Lights off at eight', 'Limelight', 'study.webp', [110, 60, 560], [380, 360, 400], 'high', '#111827', '#e6e8ea'),
+    theme('games', 'Game night', 'Game Night', 'Bring your poker face', 'Anybody', 'lounge.webp', [440, 408, 440], [480, 590, 330], 'low', '#1d2416', '#ebead9'),
+    theme('gettogether', 'Get-together', 'It’s Been Too Long', 'Everyone, one room', 'Chonburi', 'kitchen.webp', [322, 170, 360], [330, 180, 330], 'low', '#2c1a29', '#efe6ea')
   ];
   const themeOf = id => themes.find(item => item.id === id) || themes[0];
 
@@ -52,9 +52,9 @@ window.Cards = (() => {
 
   // Blocks with bind follow the party details until the host rewrites them.
   function defaultBlocks(item, option) {
-    const p = item.pals[option], script = item.font === 'Pinyon Script' ? .92 : 1;
-    const block = (bind, y, w, size, font = 'Figtree', color = p.ink) => ({ bind, x: 250, y, w, size, font, color, align: 'middle' });
-    const set = (kicker, title, size, when, step, w) => [block('kicker', kicker, w, 18, 'Figtree', p.a), block('title', title, w, Math.round(size * script), item.font), block('when', when, w, 20), block('where', when + step, w, 18), block('note', when + 2 * step, w, 16)];
+    const p = item.pals[option], scale = { Anybody: .8, Limelight: .84, Chonburi: .8 }[item.font] || .96;
+    const block = (bind, y, w, size, font = 'Anek Latin', color = p.ink) => ({ bind, x: 250, y, w, size, font, color, align: 'middle' });
+    const set = (kicker, title, size, when, step, w) => [block('kicker', kicker, w, 18, 'Anek Latin', p.a), block('title', title, w, Math.round(size * scale), item.font), block('when', when, w, 20), block('where', when + step, w, 18), block('note', when + 2 * step, w, 16)];
     if (option === 0) return item.text === 'low' ? set(396, 486, 72, 584, 32, 420) : set(62, 152, 72, 250, 32, 420);
     if (option === 1) return set(408, 482, 56, 566, 31, 420);
     return set(152, 262, 76, 382, 36, 390);
@@ -69,7 +69,7 @@ window.Cards = (() => {
     }[block.bind] || '';
   }
 
-  const weight = font => font === 'Figtree' ? 500 : 400;
+  const weight = font => ({ Figtree: 500, 'Anek Latin': 500, Anybody: 750 })[font] || 400;
   const ruler = document.createElement('canvas').getContext('2d');
   function fit(text, block) {
     const maxLines = block.bind === 'title' ? 2 : block.bind ? 1 : 4;
@@ -134,6 +134,7 @@ window.Cards = (() => {
         node.append(span);
       });
       group.append(node);
+      if (!interactive) { group.setAttribute('class', 'line'); group.style.setProperty('--i', i); }
       svg.append(group);
     });
     return svg;

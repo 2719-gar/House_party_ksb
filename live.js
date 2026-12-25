@@ -1,6 +1,6 @@
 // Live replies through Supabase. Guests can only add an answer. Reading and
 // deleting need the host key, which never leaves the host's browser except to
-// prove itself to the database. Without a connection, replies go by WhatsApp.
+// prove itself to the database. Without a connection, guests can retry or copy their reply.
 window.Live = (() => {
   // Both values are meant to be public. The rules are in supabase.sql.
   const URL_BASE = 'https://vhulxyussffuvjchdmen.supabase.co';
@@ -19,9 +19,13 @@ window.Live = (() => {
     return response.json();
   }
 
-  // Guest side. False means the host should get it by WhatsApp instead.
+  // Guest side. False means it was not saved.
   const send = (party, guest, data) => call('send_reply', { p_party: party, p_guest: guest, p_data: data }).catch(() => false);
   const remove = (party, key, guest = null) => on ? call('delete_replies', { p_party: party, p_key: key, p_guest: guest }).catch(() => false) : Promise.resolve(true);
+
+  // The invite behind a short link. Reading gives null when there is none, and throws when offline.
+  const saveInvite = (party, key, data) => call('save_invite', { p_party: party, p_key: key, p_data: data }).catch(() => false);
+  const readInvite = party => call('read_invite', { p_party: party });
 
   // Host side: look for new replies every few seconds while the page is visible.
   async function check() {
@@ -47,5 +51,5 @@ window.Live = (() => {
     setInterval(check, EVERY);
     addEventListener('visibilitychange', check);
   }
-  return { start, check, send, remove, get status() { return status; } };
+  return { start, check, send, remove, saveInvite, readInvite, get status() { return status; } };
 })();
