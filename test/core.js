@@ -28,7 +28,8 @@ window.Party = (() => {
   store.reset = () => { store.state = fresh(); store.save(); };
   store.KEY = KEY;
 
-  /* Links: the data travels after the "#", so it never reaches a server. */
+  /* Links. An invite link is short: a code for the invite saved in the database.
+     Reply links, and invite links from before that, carry their data after the "#". */
   function encode(data) {
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     let binary = '';
@@ -45,16 +46,27 @@ window.Party = (() => {
   const linkTo = (kind, data) => `${location.href.split('#')[0]}#${kind}=${encode(data)}`;
   const list = (value, max) => Array.isArray(value) ? value.slice(0, max) : [];
 
+  const isInvite = hash => /^#(i|invite)=/.test(hash);
   function inviteLink(state, guest) {
-    const { design, details, food, drinks, questions } = state;
-    return linkTo('invite', {
-      p: state.id, i: guest?.id, n: guest?.name, d: design, e: details,
+    const name = guest && encodeURIComponent(guest.name).replace(/[-.!~*'()_]/g, c => '%' + c.charCodeAt(0).toString(16));
+    return `${location.origin}${location.pathname.replace(/index\.html$/, '')}#i=${state.id}${guest ? `-${guest.id}-${name}` : ''}`;
+  }
+  // Reads a short link: the party, and the guest when the link is personal.
+  function readCode(hash) {
+    const [, party, id = '', name = ''] = /^#i=([a-z0-9]{6,20})(?:-([a-z0-9]{6,20})-([^-]*))?/.exec(hash) || [];
+    if (!party) return null;
+    try { return { party, id, name: text(decodeURIComponent(name), 60) }; } catch { return { party, id, name: '' }; }
+  }
+  // What guests need to see. This is what the database keeps.
+  function inviteData({ id, design, details, food, drinks, questions }) {
+    return {
+      p: id, d: design, e: details,
       f: food.map(o => [o.id, o.label]), k: drinks.map(o => [o.id, o.label, o.adult ? 1 : 0]),
       q: questions.map(q => [q.id, q.label, ...q.choices])
-    });
+    };
   }
-  function readInvite(hash) {
-    const data = decode((/#invite=([\w-]+)/.exec(hash) || [])[1] || '');
+  const readInvite = hash => cleanInvite(decode((/#invite=([\w-]+)/.exec(hash) || [])[1] || ''));
+  function cleanInvite(data) {
     if (!data || !data.p) return null;
     const e = data.e || {};
     const options = value => list(value, 20).filter(Array.isArray).map(([id, label, adult]) => ({ id: text(id, 12), label: text(label, 40), adult: !!adult }));
@@ -208,5 +220,5 @@ window.Party = (() => {
     setTimeout(() => layer.remove(), 4500);
   }
 
-  return { isTest, text, count, newId, STATUS, store, linkTo, inviteLink, readInvite, readReply, cleanReply, estimate, money, when, map, el, toast, copy, confirmThen, letters, roll, tilt, confetti };
+  return { isTest, text, count, newId, STATUS, store, linkTo, isInvite, inviteLink, readCode, inviteData, readInvite, cleanInvite, readReply, cleanReply, estimate, money, when, map, el, toast, copy, confirmThen, letters, roll, tilt, confetti };
 })();

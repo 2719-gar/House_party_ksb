@@ -23,6 +23,10 @@ window.Live = (() => {
   const send = (party, guest, data) => call('send_reply', { p_party: party, p_guest: guest, p_data: data }).catch(() => false);
   const remove = (party, key, guest = null) => on ? call('delete_replies', { p_party: party, p_key: key, p_guest: guest }).catch(() => false) : Promise.resolve(true);
 
+  // The invite behind a short link. Reading gives null when there is none, and throws when offline.
+  const saveInvite = (party, key, data) => call('save_invite', { p_party: party, p_key: key, p_data: data }).catch(() => false);
+  const readInvite = party => call('read_invite', { p_party: party });
+
   // Host side: look for new replies every few seconds while the page is visible.
   async function check() {
     if (!on || busy || document.hidden) return;
@@ -47,5 +51,5 @@ window.Live = (() => {
     setInterval(check, EVERY);
     addEventListener('visibilitychange', check);
   }
-  return { start, check, send, remove, get status() { return status; } };
+  return { start, check, send, remove, saveInvite, readInvite, get status() { return status; } };
 })();

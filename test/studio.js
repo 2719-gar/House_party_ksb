@@ -1,6 +1,6 @@
 // Middle floor: choose a theme, edit the card, add details, set questions, get the link.
 window.Studio = (() => {
-  const { el, text, newId, store, inviteLink, map, toast, copy, letters, tilt } = Party;
+  const { el, text, newId, store, inviteLink, inviteData, map, toast, copy, letters, tilt } = Party;
   const steps = ['Theme', 'Card', 'Details', 'Questions', 'Get link'];
   let root, step = 0, selected = 1, history = [], lastEdit = '';
   const state = () => store.state;
@@ -313,11 +313,28 @@ window.Studio = (() => {
     return false;
   }
 
+  // Saves what guests see behind the link. The link itself never changes for a party.
+  const isSaved = () => state().shared === JSON.stringify(inviteData(state()));
+  async function share() {
+    if (!ready()) return false;
+    if (isSaved()) return true;
+    const { id, key } = state(), data = inviteData(state()), now = JSON.stringify(data);
+    if (!await Live.saveInvite(id, key, data)) { toast('Your invite couldn’t be saved. Check your internet connection and try again.'); return false; }
+    if (state().id !== id) return false;
+    state().shared = now;
+    save();
+    return true;
+  }
+
   function linkStep() {
     const shared = el('div', { className: 'shared' });
     let copied;
-    const reveal = () => {
-      if (!ready()) return;
+    const reveal = async event => {
+      const pressed = event?.currentTarget;
+      if (pressed) { pressed.disabled = true; pressed.textContent = 'Saving…'; }
+      const saved = await share();
+      if (pressed) { pressed.disabled = false; pressed.textContent = label; }
+      if (!saved || (pressed && !shared.isConnected)) return;
       const link = inviteLink(state());
       const box = el('input', { readOnly: true, value: link, ariaLabel: 'Your invite link', onfocus: () => box.select() });
       shared.replaceChildren(box, el('div', { className: 'buttons' },
@@ -330,15 +347,19 @@ window.Studio = (() => {
           copied = setTimeout(() => button.classList.remove('is-popped'), 600);
         } }, 'Copy link'),
         el('a', { className: 'button', href: link, target: '_blank', rel: 'noopener' }, 'Open it as a guest')),
-        el('p', { className: 'hint' }, 'Send this one link to everyone. If you change the card, details or questions later, get a new link and send that.'));
+        el('p', { className: 'hint' }, 'Send this one link to everyone. If you change something later, come back here and update it. The link stays the same.'));
+      if (!pressed) return;
       shared.classList.add('is-open');
       shared.querySelector('button').focus({ preventScroll: true });
     };
-    shared.append(el('p', { className: 'hint' }, 'One link for everyone. Guests type their own name.'), el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary big', onclick: reveal }, 'Get my invite link')));
+    const label = state().shared ? 'Update my invite' : 'Get my invite link';
+    if (state().shared && isSaved()) reveal();
+    else shared.append(el('p', { className: 'hint' }, state().shared ? 'You’ve changed the invite. Update it so guests see the new version. Your link stays the same.' : 'One link for everyone. Guests type their own name.'),
+      el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary big', onclick: reveal }, label)));
 
     const listBox = el('ul', { className: 'people' });
     const draw = () => listBox.replaceChildren(...state().guests.map(guest => el('li', {}, el('div', {}, el('strong', {}, guest.name), el('span', {}, Party.STATUS[guest.status])),
-      el('button', { type: 'button', ariaLabel: `Copy the link for ${guest.name}`, onclick: () => { if (ready()) copy(inviteLink(state(), guest), `Link for ${guest.name} copied.`); } }, 'Copy link'))));
+      el('button', { type: 'button', ariaLabel: `Copy the link for ${guest.name}`, onclick: async () => { if (await share()) copy(inviteLink(state(), guest), `Link for ${guest.name} copied.`); } }, 'Copy link'))));
     draw();
     const name = el('input', { maxLength: 60, placeholder: 'Guest name', required: true, ariaLabel: 'Guest name' });
     const local = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);

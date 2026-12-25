@@ -4,7 +4,7 @@
   const floors = ['', 'studio', 'dashboard'];
   const $ = id => document.getElementById(id);
 
-  if (location.hash.startsWith('#invite=')) {
+  if (Party.isInvite(location.hash)) {
     document.body.classList.add('is-guest');
     Guest.start($('guest'));
     return;
@@ -36,7 +36,7 @@
   }
 
   function route(focus) {
-    if (location.hash.startsWith('#invite=')) return location.reload();
+    if (Party.isInvite(location.hash)) return location.reload();
     if (location.hash.startsWith('#reply=')) {
       Dashboard.record(location.hash);
       history.replaceState(null, '', '#dashboard');

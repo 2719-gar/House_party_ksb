@@ -1,6 +1,6 @@
 // What a guest sees: the envelope opens, then the card, the questions and the map.
 window.Guest = (() => {
-  const { el, newId, text, count, linkTo, readInvite, map, copy, confetti, toast, letters } = Party;
+  const { el, newId, text, count, linkTo, readInvite, readCode, cleanInvite, map, copy, confetti, toast, letters } = Party;
 
   /* The RSVP card: artwork on top, the questions underneath in the same colours. */
   const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
@@ -38,13 +38,22 @@ window.Guest = (() => {
     return form;
   }
 
-  function start(root) {
+  // A short link holds a code, so fetch the invite first. Older links carry it all.
+  async function start(root) {
     root.hidden = false;
-    const invite = readInvite(location.hash);
-    if (!invite) {
-      root.append(el('div', { className: 'broken' }, el('h1', {}, 'This invite link is incomplete'), el('p', {}, 'Ask your host to send it again, then open the full link.')));
-      return;
+    addEventListener('hashchange', () => location.reload());
+    const say = (heading, line, ...more) => root.replaceChildren(el('div', { className: 'broken' }, el('h1', {}, heading), line && el('p', {}, line), more));
+    const code = readCode(location.hash);
+    let invite = code ? null : readInvite(location.hash);
+    if (code) {
+      say('Opening your invite…');
+      try { invite = cleanInvite(await Live.readInvite(code.party)); }
+      catch { return say('Your invite didn’t load', 'Check your internet connection, then try again.', el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary', onclick: () => location.reload() }, 'Try again'))); }
+      if (!invite) return say('This invite isn’t available', 'The host may have ended it, or the link may be incomplete. Ask them to send it again.');
+      Object.assign(invite, code);
+      root.replaceChildren();
     }
+    if (!invite) return say('This invite link is incomplete', 'Ask your host to send it again, then open the full link.');
     const { details, design } = invite;
     const title = details.title || Cards.themeOf(design.theme).title;
     document.title = `You’re invited: ${title}`;
@@ -110,7 +119,6 @@ window.Guest = (() => {
         el('p', {}, `Your answers haven’t reached ${details.host || 'your host'} yet. Try again, or copy your RSVP and send it to them yourself.`),
         el('div', { className: 'buttons' }, again, el('button', { type: 'button', onclick: () => copy(message, 'RSVP copied. Send it to your host.') }, 'Copy my RSVP'), change));
     }
-    addEventListener('hashchange', () => location.reload());
   }
 
   function directions(address) {
