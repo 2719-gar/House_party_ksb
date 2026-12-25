@@ -37,6 +37,10 @@
 
   function route(focus) {
     if (Party.isInvite(location.hash)) return location.reload();
+    if (location.hash.startsWith('#host=')) {
+      Backup.open(location.hash);
+      history.replaceState(null, '', '#dashboard'); // keeps the host key out of the address bar
+    }
     if (location.hash.startsWith('#reply=')) {
       Dashboard.record(location.hash);
       history.replaceState(null, '', '#dashboard');
@@ -44,6 +48,7 @@
     goTo(Math.max(0, floors.indexOf(location.hash.slice(1))), focus);
   }
   addEventListener('hashchange', () => route(true));
+  Backup.start();
   route(false);
   Live.start();
 
