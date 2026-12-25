@@ -245,12 +245,6 @@ window.Studio = (() => {
 
   /* 4. Questions */
   function questionsStep() {
-    const preview = el('div', { className: 'ask-preview' });
-    const drawPreview = () => {
-      const at = preview.querySelector('.rsvp-card')?.scrollTop || 0;
-      preview.replaceChildren(el('h3', {}, 'What guests see on the card'), Guest.card(state(), { compact: true }));
-      preview.querySelector('.rsvp-card').scrollTop = at;
-    };
     const optionList = (key, heading, hint, placeholder) => {
       const box = el('section', { className: 'question' });
       const menu = menus[key];
@@ -261,7 +255,7 @@ window.Studio = (() => {
           const chosen = items.find(o => same(o, item));
           if (!chosen && items.length >= 20) return toast('That’s 20 options, which is the most a card can hold.');
           state()[key] = chosen ? items.filter(o => o !== chosen) : [...items, { ...item }];
-          save(); draw(); drawPreview();
+          save(); draw();
         };
         const all = [...menu, ...items.filter(item => !menu.some(o => same(o, item)))];
         const name = el('input', { maxLength: 40, placeholder, required: true, ariaLabel: `Add something else to ${key}` });
@@ -287,7 +281,6 @@ window.Studio = (() => {
     const drawExtra = () => {
       const label = el('input', { maxLength: 120, placeholder: 'Will you need parking?', required: true });
       const choices = el('input', { maxLength: 200, placeholder: 'Yes, No' });
-      drawPreview();
       extra.replaceChildren(el('h3', {}, 'Anything else you want to ask?'),
         el('ul', { className: 'asked' }, state().questions.map(question => el('li', {}, el('div', {}, el('strong', {}, question.label), el('span', {}, question.choices.length ? question.choices.join(', ') : 'Guests type an answer')),
           el('button', { type: 'button', className: 'quiet', ariaLabel: `Remove question: ${question.label}`, onclick: () => { state().questions = state().questions.filter(q => q !== question); save(); drawExtra(); } }, 'Remove')))),
@@ -302,12 +295,10 @@ window.Studio = (() => {
     };
     drawExtra();
 
-    return [title('What will you ask your guests?', 'Tap the food and drinks you’re serving. Guests choose from them on the RSVP card, and can pick as many as they like.'),
+    return [title('What will you ask your guests?', 'Tap the food and drinks you’re serving. Guests answer when they open their invite, and can pick as many as they like.'),
       el('div', { className: 'ask' },
-        el('div', { className: 'ask-list' },
           optionList('food', 'Which food are you serving?', 'Tap all that apply.', 'Add another dish'),
-          optionList('drinks', 'Which drinks are you serving?', 'Tap all that apply. Alcohol is counted for adults only.', 'Add another drink'), extra),
-        preview), footer()];
+          optionList('drinks', 'Which drinks are you serving?', 'Tap all that apply. Alcohol is counted for adults only.', 'Add another drink'), extra), footer()];
   }
   /* 5. Send */
   function message(guest) {
@@ -338,7 +329,7 @@ window.Studio = (() => {
     return [title('Send it out', 'Guests don’t need an account. They open the link and answer, and their reply appears on your dashboard.'),
       local && el('p', { className: 'notice' }, 'This copy is running on your own computer, so these links won’t open for guests. Put the site online first.'),
       el('div', { className: 'two-up send' },
-        Guest.card(state()),
+        Cards.render(state().design, state().details),
         el('div', { className: 'send-side' },
           el('section', {}, el('h3', {}, 'One guest at a time'),
             el('form', { className: 'inline', onsubmit: event => {
@@ -350,7 +341,7 @@ window.Studio = (() => {
             } }, name, el('button', {}, 'Add')), listBox),
           el('section', {}, el('h3', {}, 'A whole group'), el('p', { className: 'hint' }, 'One link for a group chat. Guests type their own name.'),
             el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'primary', onclick: () => send() }, 'Send to a group'), el('button', { type: 'button', onclick: () => copyInvite() }, 'Copy group invite'))),
-          el('button', { type: 'button', className: 'quiet', onclick: () => { if (ready()) window.open(inviteLink(state()), '_blank', 'noopener'); } }, 'See what guests see'))),
+          el('button', { type: 'button', className: 'quiet', onclick: () => { if (ready()) window.open(inviteLink(state()), '_blank', 'noopener'); } }, 'Open the guest page'))),
       el('div', { className: 'step-foot' }, el('button', { type: 'button', onclick: () => show(3) }, 'Back'), el('a', { className: 'button primary', href: '#dashboard' }, 'Go down to the dashboard'))];
   }
 

@@ -146,10 +146,7 @@ button:disabled { opacity: .5; cursor: default; }
 .map-box { display: grid; min-height: 360px; overflow: hidden; border-radius: 3px; background: var(--raised); }
 .map-box p { place-self: center; max-width: 26ch; padding: 20px; color: var(--soft); text-align: center; }
 .map { width: 100%; height: 100%; min-height: 360px; border: 0; }
-.ask { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 32px; align-items: start; }
-.ask-list { display: grid; gap: 20px; }
-.ask-preview { position: sticky; top: 84px; display: grid; gap: 12px; }
-.ask-preview .rsvp-card { max-height: calc(100vh - 140px); overflow-y: auto; }
+.ask { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .menu { display: flex; flex-wrap: wrap; gap: 8px; }
 .menu button { gap: 6px; border-radius: 3px; }
 .menu button::before { content: "+"; font-weight: 600; }
@@ -252,8 +249,7 @@ button:disabled { opacity: .5; cursor: default; }
 /* The questions share the card's own colours, so the RSVP reads as one card. */
 .rsvp { padding: 28px 26px 30px; border-top: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 0 0 3px 3px; background: var(--paper); color: var(--ink); }
 .invite-column .rsvp { width: 92%; margin: calc(var(--w) * -.112 - 46px) auto 0; }
-.invite-column .card, .rsvp-card .card { border-radius: 3px 3px 0 0; }
-.rsvp-card { overflow: hidden; width: 100%; max-width: 440px; border-radius: 3px; }
+.invite-column .card { border-radius: 3px 3px 0 0; }
 .rsvp.is-arriving { animation: rise .7s 2.4s ease-out backwards; }
 .rsvp input { border-color: var(--ink); background: transparent; color: var(--ink); }
 .rsvp .hint, .rsvp .quiet, .rsvp .button, .rsvp button { color: var(--ink); }
@@ -281,8 +277,7 @@ button:disabled { opacity: .5; cursor: default; }
 
 @media (max-width: 1180px) {
   .editor, .estimate-grid, .two-up, .ask { grid-template-columns: minmax(0, 1fr); }
-  .card-stage, .ask-preview { position: static; }
-  .ask-preview .rsvp-card { max-height: none; }
+  .card-stage { position: static; }
   .panel { grid-template-columns: 1fr 1fr; }
   .result { position: static; order: -1; }
 }

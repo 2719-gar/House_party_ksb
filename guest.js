@@ -2,8 +2,7 @@
 window.Guest = (() => {
   const { el, newId, text, count, linkTo, readInvite, whatsapp, map, copy, confetti, toast } = Party;
 
-  /* The RSVP card: artwork on top, the questions underneath in the same colours.
-     The host sees this same card while choosing what to ask. */
+  /* The RSVP card: artwork on top, the questions underneath in the same colours. */
   const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
   const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y); return (high + .05) / (low + .05); };
   function paint(node, design) {
@@ -37,19 +36,6 @@ window.Guest = (() => {
     form.addEventListener('change', sync);
     sync();
     return form;
-  }
-
-  // The host's preview. Compact crops the artwork so the questions are in view.
-  function card(party, { compact = false } = {}) {
-    const art = Cards.render(party.design, party.details);
-    if (compact) {
-      const blocks = party.design.blocks || Cards.defaultBlocks(Cards.themeOf(party.design.theme), party.design.option);
-      const middle = blocks.find(block => block.bind === 'title')?.y ?? 250;
-      art.setAttribute('viewBox', `0 ${Math.max(0, Math.min(390, middle - 130))} 500 310`);
-    }
-    const form = questions({ ...party, name: '' }, {}, event => { event.preventDefault(); toast('This is only a preview. Guests send their answers from their own link.'); });
-    form.noValidate = true;
-    return paint(el('div', { className: 'rsvp-card' }, art, form), party.design);
   }
 
   function start(root) {
@@ -140,5 +126,5 @@ window.Guest = (() => {
       el('form', { className: 'inline', onsubmit: event => { event.preventDefault(); if (from.value.trim()) route(from.value.trim()); } }, el('label', {}, 'Where are you starting from?', from), el('button', { className: 'primary' }, 'Show route')),
       el('div', { className: 'buttons' }, locate, open));
   }
-  return { start, card };
+  return { start };
 })();
