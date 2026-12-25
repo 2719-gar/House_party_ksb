@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0907">
+  <meta name="description" content="Send a themed party invite, ask guests what they’ll eat and drink, and see what it will cost.">
+  <title>House Party</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%234a0f1c'/%3E%3Cpath d='M18 54V28a14 14 0 0 1 28 0v26z' fill='none' stroke='%23d9b36c' stroke-width='3'/%3E%3Ccircle cx='39' cy='40' r='2.5' fill='%23d9b36c'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anybody:wdth,wght@50..150,300..900&family=Bodoni+Moda:opsz,wght@6..96,400&family=Chonburi&family=Cormorant+Garamond:wght@400&family=Figtree:wght@500&family=Italiana&family=Josefin+Sans:wght@400&family=Limelight&family=Pinyon+Script&family=Rozha+One&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="core.js"></script>
+  <script defer src="live.js"></script>
+  <script defer src="cards.js"></script>
+  <script defer src="house.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="dashboard.js"></script>
+  <script defer src="guest.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <noscript>House Party needs JavaScript to build invites and work out costs.</noscript>
+
+  <div id="host" hidden>
+    <header class="topbar">
+      <a class="brand" href="#">House Party</a>
+      <nav class="lift" aria-label="Floors">
+        <a href="#">Party</a>
+        <a href="#studio">Invite</a>
+        <a href="#dashboard">Dashboard</a>
+      </nav>
+    </header>
+    <div id="stage" class="stage"></div>
+    <main>
+      <section id="lobby" class="lobby">
+        <h1 id="headline" class="wave"><span>Send the invite.</span> <span>Know the bill.</span></h1>
+        <p>Pick a themed card, ask guests what they’ll eat and drink, and watch their answers turn into a cost estimate.</p>
+        <div class="buttons">
+          <a class="button primary big" href="#studio">Create an invite</a>
+          <button type="button" id="music" class="big">Play the music</button>
+        </div>
+      </section>
+      <section id="studio" class="room" hidden></section>
+      <section id="dashboard" class="room" hidden></section>
+    </main>
+  </div>
+
+  <main id="guest" class="guest" hidden></main>
+  <p id="toast" class="toast" role="status"></p>
+</body>
+</html>
