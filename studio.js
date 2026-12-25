@@ -318,12 +318,9 @@ window.Studio = (() => {
   async function share() {
     if (!ready()) return false;
     if (isSaved()) return true;
-    const { id, key } = state(), data = inviteData(state()), now = JSON.stringify(data);
-    if (!await Live.saveInvite(id, key, data)) { toast('Your invite couldn’t be saved. Check your internet connection and try again.'); return false; }
-    if (state().id !== id) return false;
-    state().shared = now;
-    save();
-    return true;
+    if (await Backup.publish(inviteData(state()))) return true;
+    toast('Your invite couldn’t be saved. Check your internet connection and try again.');
+    return false;
   }
 
   function linkStep() {

@@ -12,7 +12,7 @@ window.Party = (() => {
   const KEY = isTest ? 'house-party-test' : 'house-party-2';
   const fresh = () => ({
     id: newId(),
-    key: newKey(), // proves to the database that this browser is the host; never put in a link
+    key: newKey(), // proves to the database that this browser is the host; only ever in the private host link
     seen: 0,
     design: { theme: 'houseparty', option: 0, bg: null, fx: 'sparkle', blocks: null },
     details: { title: '', host: '', when: '', where: '', note: '' },
@@ -24,8 +24,22 @@ window.Party = (() => {
   });
   const store = { state: null };
   store.load = () => { try { store.state = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { store.state = fresh(); } store.state.key ??= newKey(); delete store.state.details.phone; };
-  store.save = () => { try { localStorage.setItem(KEY, JSON.stringify(store.state)); } catch { toast('This browser is blocking storage, so your party won’t be saved.'); } };
+  store.save = () => { try { localStorage.setItem(KEY, JSON.stringify(store.state)); } catch { toast('This browser is blocking storage, so your party won’t be saved.'); } store.onsave?.(); };
   store.reset = () => { store.state = fresh(); store.save(); };
+  // Takes a party that was saved online, keeping only the shapes the app expects.
+  store.adopt = (data, id, key) => {
+    const base = fresh(), rows = value => list(value, 600).filter(row => row && typeof row === 'object' && row.id);
+    const items = value => rows(value).map(row => ({ ...row, label: text(row.label, 40), each: Number(row.each) || 0, price: Number(row.price) || 0 }));
+    store.state = {
+      id, key, seen: Number(data.seen) || 0, design: Cards.clean(data.design),
+      details: Object.fromEntries(Object.keys(base.details).map(name => [name, text(data.details?.[name], 300)])),
+      food: items(data.food), drinks: items(data.drinks),
+      questions: rows(data.questions).map(row => ({ ...row, label: text(row.label, 120), choices: list(row.choices, 8).map(choice => text(choice, 40)) })),
+      guests: rows(data.guests).filter(row => row.status in STATUS).map(row => ({ ...row, name: text(row.name, 60) || 'Guest', adults: Math.max(1, count(row.adults)), kids: count(row.kids), food: list(row.food, 20), drinks: list(row.drinks, 20), answers: row.answers && typeof row.answers === 'object' ? row.answers : {} })),
+      costs: { ...base.costs, ...data.costs, fixed: rows(data.costs?.fixed).map(row => ({ id: row.id, label: text(row.label, 40), price: Number(row.price) || 0 })) }
+    };
+    if (typeof data.shared === 'string') store.state.shared = data.shared;
+  };
   store.KEY = KEY;
 
   /* Links. An invite link is short: a code for the invite saved in the database.
@@ -60,7 +74,7 @@ window.Party = (() => {
   // What guests need to see. This is what the database keeps.
   function inviteData({ id, design, details, food, drinks, questions }) {
     return {
-      p: id, d: design, e: details,
+      p: id, d: Cards.clean(design), e: details,
       f: food.map(o => [o.id, o.label]), k: drinks.map(o => [o.id, o.label, o.adult ? 1 : 0]),
       q: questions.map(q => [q.id, q.label, ...q.choices])
     };

@@ -23,13 +23,14 @@ Plain HTML, CSS and JavaScript with no build step. Host the folder on any static
 | `guest.js` | The page guests see |
 | `core.js` | Saved data, links, estimate and maps |
 | `live.js` | Sends and collects replies through Supabase |
+| `backup.js` | The private host link, which opens the dashboard in any browser |
 | `supabase.sql` | The database: run it once in the Supabase SQL editor |
 | `app.js` | Moves between floors, and the TV music |
 
 ## Good to know
 
 - Replies are saved in Supabase and appear on the open dashboard within a few seconds. If Supabase cannot be reached, guests can try again or copy their reply and send it to the host, who pastes it into the dashboard.
-- The party itself, and the key that unlocks its replies, are saved only in the host's browser. Use the same browser throughout.
+- The party itself, and the key that unlocks its replies, are saved in the host's browser. If the host makes a private host link, the party is also saved in Supabase after each change, encrypted with the host key, and the link opens the dashboard in any browser. Anyone who has that link can manage the party. If two browsers change the party at once, the last change wins.
 - Guests can add or change their own answer but cannot read anyone's. The URL and key in `live.js` are public by design; `supabase.sql` holds the rules.
 - The invite (card, date, address and questions) is saved in Supabase, and the link carries a short code for it. Anyone who has the link can read the invite and send a reply. Starting a new party deletes the old invite and its replies.
 - Free Supabase projects pause after about a week without use. Restart them from the Supabase dashboard.

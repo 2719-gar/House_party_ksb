@@ -139,6 +139,29 @@ window.Dashboard = (() => {
     return [rows('Food', food), rows('Drinks', drinks), other];
   }
 
+  /* The private host link, which opens this dashboard in any browser. */
+  function showSaved() {
+    const line = root?.querySelector('.saved');
+    if (line && state().sync) line.textContent = `Last saved online: ${new Date(state().sync.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`;
+  }
+  function hostLink() {
+    if (state().sync) return el('section', {}, el('h2', {}, 'Your private host link'),
+      el('p', {}, 'Open it on any phone or computer to get this dashboard back. Save it somewhere safe, like your notes.'),
+      el('p', { className: 'notice' }, 'Don’t send this one to guests. Anyone who has it can see every reply and change or delete your party.'),
+      el('div', { className: 'buttons' }, el('button', { type: 'button', onclick: () => copy(Backup.link(), 'Host link copied. Keep it to yourself.') }, 'Copy my host link')),
+      el('p', { className: 'hint saved' }));
+    const make = el('button', { type: 'button', className: 'primary', onclick: async () => {
+      make.disabled = true;
+      make.textContent = 'Saving…';
+      const made = await Backup.enable();
+      refresh();
+      toast(made ? 'Your host link is ready. Copy it and keep it safe.' : 'That didn’t save. Check your internet connection and try again.');
+    } }, 'Make my host link');
+    return el('section', {}, el('h2', {}, 'Don’t lose your party'),
+      el('p', {}, 'Your party is saved only in this browser. Make a private link and you can open this dashboard on any phone or computer.'),
+      el('div', { className: 'buttons' }, make));
+  }
+
   function refresh() {
     if (!root) return;
     const { guests, costs } = state();
@@ -168,13 +191,15 @@ window.Dashboard = (() => {
             el('label', {}, 'Count', basis), el('label', {}, 'People hosting', number(costs, 'hosts', 'People hosting', 20)),
             el('label', {}, 'Extra food and drink (%)', number(costs, 'extra', 'Extra percentage', 100)), el('label', {}, 'Budget (₹)', number(costs, 'budget', 'Budget', 1e8))), costTable()),
           resultBox)),
-      el('footer', { className: 'foot' }, el('p', { className: 'hint' }, 'Your party is saved in this browser, so open the dashboard here.'), el('button', { type: 'button', className: 'quiet', onclick: () => confirmThen('Start a new party? This deletes the current card, guests and answers, and invites you’ve already sent stop collecting live replies.', 'Start a new party', () => {
+      hostLink(),
+      el('footer', { className: 'foot' }, el('p', { className: 'hint' }, state().sync ? 'Your party is saved online and in this browser.' : 'Your party is saved in this browser, so open the dashboard here.'), el('button', { type: 'button', className: 'quiet', onclick: () => confirmThen('Start a new party? This deletes the current card, guests and answers, and the invite links and host link you already have stop working.', 'Start a new party', () => {
         const { id, key } = state();
         Live.remove(id, key).then(done => { if (!done) toast('The old party is gone from this browser, but its replies couldn’t be deleted from the database.'); });
         store.reset(); refresh(); Studio.show(0, false); location.hash = '#studio';
       }) }, 'Start a new party')));
     result();
     showStatus();
+    showSaved();
   }
-  return { start(node) { root = node; refresh(); }, refresh, record, receive, showStatus };
+  return { start(node) { root = node; refresh(); }, refresh, record, receive, showStatus, showSaved };
 })();
