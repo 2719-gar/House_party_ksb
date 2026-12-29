@@ -20,6 +20,7 @@ Plain HTML, CSS and JavaScript with no build step. Host the folder on any static
 | `cards.js` | Themes, card artwork and card rendering |
 | `studio.js` | Middle floor |
 | `dashboard.js` | Ground floor |
+| `partners.js` | Local cafes and vendors who give hosts a discount. Add them to the list at the top |
 | `guest.js` | The page guests see |
 | `core.js` | Saved data, links, estimate and maps |
 | `live.js` | Sends and collects replies through Supabase |
@@ -34,5 +35,6 @@ Plain HTML, CSS and JavaScript with no build step. Host the folder on any static
 - Guests can add or change their own answer but cannot read anyone's. The URL and key in `live.js` are public by design; `supabase.sql` holds the rules.
 - The invite (card, date, address and questions) is saved in Supabase, and the link carries a short code for it. Anyone who has the link can read the invite and send a reply. Starting a new party deletes the old invite and its replies.
 - Free Supabase projects pause after about a week without use. Restart them from the Supabase dashboard.
+- Party partners stay hidden on the live site until one is added in `partners.js`. The test copy shows samples. Everyone can see them for now, because the app has no payments yet.
 - Addresses are sent to Google to show the map and route.
 - Starting prices are rough guesses in rupees. Edit them on the dashboard.

@@ -191,6 +191,7 @@ window.Dashboard = (() => {
             el('label', {}, 'Count', basis), el('label', {}, 'People hosting', number(costs, 'hosts', 'People hosting', 20)),
             el('label', {}, 'Extra food and drink (%)', number(costs, 'extra', 'Extra percentage', 100)), el('label', {}, 'Budget (₹)', number(costs, 'budget', 'Budget', 1e8))), costTable()),
           resultBox)),
+      Partners.section(),
       hostLink(),
       el('footer', { className: 'foot' }, el('p', { className: 'hint' }, state().sync ? 'Your party is saved online and in this browser.' : 'Your party is saved in this browser, so open the dashboard here.'), el('button', { type: 'button', className: 'quiet', onclick: () => confirmThen('Start a new party? This deletes the current card, guests and answers, and the invite links and host link you already have stop working.', 'Start a new party', () => {
         const { id, key } = state();
