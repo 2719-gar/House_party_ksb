@@ -324,6 +324,14 @@ button:disabled { opacity: .5; cursor: default; }
   .panel { grid-template-columns: 1fr 1fr; }
   .result { position: static; order: -1; }
 }
+/* Short, wide windows: the words run along the bottom, clear of the TV. */
+@media (min-width: 900px) and (min-aspect-ratio: 19/10) {
+  .lobby { grid-template-columns: minmax(0, auto) auto; gap: 6px 32px; align-items: center; width: auto; margin-inline: clamp(20px, 4vw, 72px); padding-bottom: 20px; }
+  .lobby h1 { font-size: clamp(1.75rem, 3.1vw, 4rem); }
+  .lobby .wave > span { display: inline-block; }
+  .lobby p { max-width: none; font-size: 1rem; }
+  .lobby .buttons { grid-area: 1 / 2 / 3; }
+}
 @media (max-width: 899px) {
   .stage { position: absolute; height: 100vh; }
   .storey-0 .view::after { background: linear-gradient(0deg, var(--night), transparent 26%); }
