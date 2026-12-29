@@ -243,13 +243,6 @@ button:disabled { opacity: .5; cursor: default; }
 .by-hand[open] summary { margin-bottom: 12px; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
-.partners li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr); gap: 12px 28px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.partners li:first-child { border-top: 1px solid var(--line); }
-.partner-off { display: grid; }
-.partner-off strong { color: var(--lamp); font: 700 1.5rem/1.1 var(--display); }
-.partner-off span { color: var(--soft); font-size: .875rem; }
-.partners .buttons { justify-content: flex-end; }
-
 /* Guest */
 .guest { min-height: 100vh; overflow: hidden; background: linear-gradient(#0d0907b8, var(--night) 860px), url(lounge.webp) 62% 0 / auto 860px no-repeat, var(--night); }
 .arrival { padding: 44px 20px 32px; text-align: center; }
@@ -362,8 +355,6 @@ button:disabled { opacity: .5; cursor: default; }
   .costs li { grid-template-columns: 1fr 1fr; }
   .costs strong { grid-column: 1 / -1; }
   .servings { text-align: left; }
-  .partners li { grid-template-columns: minmax(0, 1fr); }
-  .partners .buttons { justify-content: flex-start; }
   .costs .fixed-cost { grid-template-columns: 1.6fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
