@@ -24,9 +24,7 @@ h1, h2 { font: 700 2.25rem/1.08 var(--display); letter-spacing: -.025em; text-wr
 h1 .ch, .step.is-new h2 .ch, .done h2 .ch { animation: letter .65s calc(var(--i) * 24ms) cubic-bezier(.2, .9, .25, 1.25) backwards; }
 .wave > span { display: block; white-space: nowrap; }
 .wave .ch { transform-origin: 50% 82%; transform: scaleY(calc(1 + var(--near, 0) * .4)); transition: transform .3s ease-out; }
-.is-playing .wave .ch { animation: beat 1.017s calc(var(--i) * -70ms) ease-in-out infinite; }
 @keyframes letter { from { opacity: 0; transform: translateY(.7em) scaleX(.4); } }
-@keyframes beat { 0%, 100% { transform: scaleY(.78); } 50% { transform: scaleY(1.24); } }
 @keyframes pop { 40% { transform: scale(1.09); } 70% { transform: scale(.97); } }
 .is-popped { animation: pop .35s ease-out; }
 h3 { font-size: 1.125rem; line-height: 1.25; font-weight: 600; }
@@ -87,10 +85,6 @@ button:disabled { opacity: .5; cursor: default; }
 .tv em { font: normal 700 47px/1 var(--display); letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 0 26px #ff4b5a90; }
 .tv .ch { transform-origin: 50% 82%; animation: tv-wave 3.2s calc(var(--i) * -130ms) ease-in-out infinite; }
 @keyframes tv-wave { 0%, 100% { transform: scaleY(.76); } 50% { transform: scaleY(1.26); } }
-.is-playing .tv .ch { animation-duration: 1.017s; }
-.is-playing .bars i { animation-duration: .508s; }
-.is-playing .light { animation: thump 1.017s ease-out infinite; }
-@keyframes thump { from { opacity: 1; } to { opacity: .35; } }
 .bars { display: flex; align-items: end; gap: 6px; height: 74px; }
 .bars i { width: 5px; height: calc(var(--top) * 100%); background: var(--lamp); transform-origin: bottom; animation: bar 1.05s ease-in-out infinite alternate; }
 .tv-cta { padding: 9px 24px 10px; background: var(--lamp); color: #1d120a; font-size: 22px; font-weight: 600; transition: background .2s; }

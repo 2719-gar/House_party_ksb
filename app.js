@@ -11,7 +11,7 @@
   }
 
   store.load();
-  if (Party.isTest) document.querySelector('.brand').textContent = 'Test copy';
+  if (Party.isTest) document.querySelector('.brand').textContent = 'Peg and Plate test';
   if (!Cards.isCurrent(store.state.design)) Object.assign(store.state.design, { theme: Cards.themeOf(store.state.design.theme).id, option: 0, bg: null, fx: 'sparkle', blocks: null });
   store.save();
   $('host').hidden = false;
@@ -66,7 +66,7 @@
   $('tv').addEventListener('click', enterTv);
   $('tv').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); enterTv(); } });
 
-  // The headline's letters stretch as they arrive, when the pointer comes near, and to the music.
+  // The headline's letters stretch as they arrive and when the pointer comes near.
   let count = 0;
   for (const line of $('headline').children) count = Party.letters(line, count);
   const chars = [...$('headline').querySelectorAll('.ch')];
@@ -85,43 +85,4 @@
   addEventListener('storage', event => { if (event.key === store.KEY && event.newValue) { store.load(); Studio.refresh(); Dashboard.refresh(); } });
   // Card text is measured to fit, so draw it again once each font arrives.
   document.fonts.addEventListener('loadingdone', () => { if (!document.activeElement?.matches('input, textarea, select')) Studio.refresh(); });
-
-  /* The TV's music: a small loop made in the browser, off until asked for. */
-  let audio, timer, beat = 0, nextAt = 0;
-  function sound(type, frequency, at, length, volume, slideTo) {
-    const wave = audio.createOscillator(), gain = audio.createGain();
-    wave.type = type;
-    wave.frequency.setValueAtTime(frequency, at);
-    if (slideTo) wave.frequency.exponentialRampToValueAtTime(slideTo, at + length);
-    gain.gain.setValueAtTime(volume, at);
-    gain.gain.exponentialRampToValueAtTime(.001, at + length);
-    wave.connect(gain).connect(audio.destination);
-    wave.start(at);
-    wave.stop(at + length);
-  }
-  function schedule() {
-    const bass = [55, 55, 82.4, 55, 65.4, 65.4, 98, 73.4], lead = [440, 0, 523.3, 659.3, 0, 587.3, 523.3, 0];
-    while (nextAt < audio.currentTime + .25) {
-      const n = beat % 16;
-      if (n % 4 === 0) sound('sine', 130, nextAt, .22, .32, 42);
-      if (n % 4 === 2) sound('square', 7200, nextAt, .03, .012);
-      if (n % 2 === 0) sound('triangle', bass[(beat >> 1) % 8] * 2, nextAt, .2, .12);
-      const note = lead[(beat + (beat >> 4)) % 8];
-      if (note && beat % 32 > 15) sound('sine', note, nextAt, .16, .045);
-      nextAt += 60 / 118 / 4;
-      beat++;
-    }
-  }
-  $('music').addEventListener('click', () => {
-    const playing = Boolean(timer);
-    if (playing) { clearInterval(timer); timer = null; audio.suspend(); }
-    else {
-      audio ??= new AudioContext();
-      audio.resume();
-      nextAt = audio.currentTime + .05;
-      timer = setInterval(schedule, 80);
-    }
-    document.body.classList.toggle('is-playing', !playing);
-    $('music').textContent = playing ? 'Play the music' : 'Stop the music';
-  });
 })();

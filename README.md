@@ -1,4 +1,4 @@
-# House_party_ksb
+# Peg and Plate
 
 A house party app that sends out themed RSVPs and estimates how much you will spend on food and drinks.
 
@@ -25,7 +25,7 @@ Plain HTML, CSS and JavaScript with no build step. Host the folder on any static
 | `live.js` | Sends and collects replies through Supabase |
 | `backup.js` | The private host link, which opens the dashboard in any browser |
 | `supabase.sql` | The database: run it once in the Supabase SQL editor |
-| `app.js` | Moves between floors, and the TV music |
+| `app.js` | Moves between floors |
 
 ## Good to know
 

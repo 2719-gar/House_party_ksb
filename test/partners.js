@@ -23,7 +23,7 @@ window.Partners = (() => {
     const sums = estimate(store.state);
     const picked = sums.food.filter(line => line.servings);
     const day = when(details.when);
-    return [`Hi ${partner.name}, I’m planning a house party and found you on House Party.`,
+    return [`Hi ${partner.name}, I’m planning a house party and found you on Peg and Plate.`,
       day && `When: ${day}`, `People: about ${sums.heads}`,
       picked.length && `Food we need: ${picked.map(line => `${line.item.label} (${line.servings} servings)`).join(', ')}`,
       `Discount code: ${partner.code} (${partner.off}% off)`,
